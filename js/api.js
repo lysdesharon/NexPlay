@@ -1,7 +1,8 @@
 /* NexPlay — données réelles via les fonctions Netlify (clés API côté serveur).
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
-const LIVE = { mode: "demo", football: false, nba: false };
+const LIVE = { mode: "demo", football: false, nba: false, why: { football: "", nba: "" } };
+const APP_VERSION = "v3";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -15,8 +16,14 @@ async function getJSON(url, ms = 8000) {
   const t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    if (!r.ok) {
+      let why = "";
+      try { why = (await r.json()).error || ""; } catch { /* corps vide */ }
+      throw new Error(why || "HTTP " + r.status);
+    }
     return await r.json();
+  } catch (e) {
+    throw new Error(e.name === "AbortError" ? "délai dépassé" : e.message);
   } finally { clearTimeout(t); }
 }
 
@@ -63,6 +70,8 @@ async function loadLive() {
   const real = [];
   LIVE.football = fb.status === "fulfilled" && Array.isArray(fb.value.matches);
   LIVE.nba = nb.status === "fulfilled" && Array.isArray(nb.value.games);
+  LIVE.why.football = fb.status === "rejected" ? fb.reason.message : "";
+  LIVE.why.nba = nb.status === "rejected" ? nb.reason.message : "";
   if (LIVE.football) fb.value.matches.forEach((m) => real.push(mapFootball(m)));
   if (LIVE.nba) nb.value.games.forEach((g) => real.push(mapNba(g)));
   if (!LIVE.football && !LIVE.nba) return false;

@@ -105,7 +105,7 @@
 
   const modeBanner = () => LIVE.mode === "real"
     ? `<span class="demo ok">● Données réelles — football${LIVE.nba ? " + NBA" : ""} · scores différés</span>`
-    : `<span class="demo">● Mode démo — données fictives</span>`;
+    : `<span class="demo">● Mode démo — données fictives · football : ${esc(LIVE.why.football || "…")} · NBA : ${esc(LIVE.why.nba || "…")}</span>`;
   const pickerKeys = () => {
     const s = new Set(); MATCHES.forEach((m) => { s.add(m.home); s.add(m.away); });
     state.favs.forEach((k) => s.add(k));
@@ -129,7 +129,7 @@
       ${VIDEOS.length ? `<div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>` : ""}
       <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
       ${NEWS.length ? `<div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>` : ""}
-      <p class="note">${LIVE.mode === "real" ? "Football : données football-data.org (scores différés) · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
+      <p class="note">${LIVE.mode === "real" ? "Football : données football-data.org (scores différés) · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay ${APP_VERSION} — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
     },
 
     scores() {
