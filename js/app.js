@@ -280,11 +280,17 @@
     const img = e.pid ? `<img src="${PHOTO(e.pid)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
     return `<div class="pav"><span>${esc(ini)}</span>${img}</div>`;
   }
-  function evRow(e) {
-    const who = e.kind === "sub" && e.assist ? `${esc(e.player)} <i>↔</i> ${esc(e.assist)}` : esc(e.player);
-    const cell = `<div class="evc">${avatar(e)}<div class="evt"><b>${who}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</div></div>`;
+  function evCard(e) {
     const min = `${e.min}${e.extra ? "+" + e.extra : ""}'`;
-    return `<div class="evr ${e.side === "home" ? "h" : "a"}">${e.side === "home" ? cell : "<div></div>"}<div class="evm"><span>${e.icon}</span><em>${min}</em></div>${e.side === "home" ? "<div></div>" : cell}</div>`;
+    const note = e.kind === "sub" && e.assist ? "↔ " + e.assist : e.note;
+    return `<div class="evcard">${avatar(e)}<div class="evt"><b>${esc(e.player)}</b><small class="mn">${e.icon} ${min}</small>${note ? `<small>${esc(note)}</small>` : ""}</div></div>`;
+  }
+  function evColumns(ev, m) {
+    const col = (side, key) => {
+      const list = ev.filter((e) => e.side === side);
+      return `<div class="evcol"><div class="evh">${badge(key, "sm")}<b>${esc(team(key).name)}</b></div>${list.length ? list.map(evCard).join("") : '<div class="evnone">Rien à signaler</div>'}</div>`;
+    };
+    return `<div class="evcols">${col("home", m.home)}${col("away", m.away)}</div>`;
   }
 
   /* ---------- fiche match ---------- */
@@ -294,7 +300,7 @@
     const ev = (m.events || []).map(normEv).sort((x, y) => (y.min + y.extra / 100) - (x.min + x.extra / 100));
     const sumHtml = m.sport === "nba"
       ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques disponibles pendant le match."}</div>`)
-      : (ev.length ? `<div class="ev-head"><span>${esc(h.short)}</span><span></span><span>${esc(a.short)}</span></div><div class="evl">${ev.map(evRow).join("")}</div>` : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
+      : (ev.length ? evColumns(ev, m) : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
     const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
       const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
