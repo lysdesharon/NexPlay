@@ -36,12 +36,14 @@
     : m.status === "ft" ? `<span class="ft">Terminé</span>` : `<span>${esc(m.t)}</span>`;
   const vid = (v, big) => `
     <div class="vcard" data-video="${v.id}">
-      <div class="vthumb" style="background:linear-gradient(135deg,${v.c[0]},${v.c[1]})">
+      <div class="vthumb" style="background-color:${v.c[0]};${bg(v.sp, v.pn, 600, 0.1, 0.65)}">
         <span class="tag">${esc(v.tag)}</span><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="dur">${esc(v.dur)}</span>
       </div>
       <h3>${esc(v.title)}</h3><p>${esc(v.sub)}</p>
     </div>`;
 
+  const bg = (sport, n, w = 800, top = 0.35, bot = 0.9) =>
+    `background-image:linear-gradient(180deg,rgba(6,17,31,${top}),rgba(6,17,31,${bot})),url('${photoUrl(photoFor(sport, n), w)}');background-size:cover;background-position:center`;
   const sortM = (a, b) => (isLive(b) - isLive(a)) || a.t.localeCompare(b.t);
   const byDay = (d) => MATCHES.filter((m) => m.d === d && (state.sport === "all" || m.sport === state.sport)).sort(sortM);
   const matchById = (id) => MATCHES.find((m) => m.id === Number(id));
@@ -51,7 +53,7 @@
     const h = team(m.home), a = team(m.away);
     const lead = hasScore(m) ? (m.hs > m.as ? "h" : m.as > m.hs ? "a" : "") : "";
     return `<div class="mcard" data-match="${m.id}">
-      <div class="top"><span>${esc(m.comp)}</span>${statusTxt(m)}</div>
+      <div class="ph" style="${bg(m.sport, m.id, 500, 0.15, 0.85)}"><div class="top"><span>${esc(m.comp)}</span>${statusTxt(m)}</div></div>
       <div class="mrow">${badge(m.home, "sm")}<span class="n">${esc(h.name)}</span><span class="s ${lead === "h" ? "w" : ""}" data-k="${m.id}:hs">${hasScore(m) ? m.hs : ""}</span></div>
       <div class="mrow">${badge(m.away, "sm")}<span class="n">${esc(a.name)}</span><span class="s ${lead === "a" ? "w" : ""}" data-k="${m.id}:as">${hasScore(m) ? m.as : ""}</span></div>
     </div>`;
@@ -83,7 +85,7 @@
     const hero = heroList();
     const h = hero[state.heroIdx % hero.length];
     const ht = team(h.home), at = team(h.away);
-    return `<div class="hero" data-match="${h.id}">
+    return `<div class="hero" data-match="${h.id}" style="${bg(h.sport, h.id + state.heroIdx, 900, 0.25, 0.9)}">
         <div class="meta">${isLive(h) ? '<span class="live-pill">EN DIRECT</span>' : ""}<span>${esc(h.comp)}</span></div>
         <div class="teams">
           <div>${badge(h.home, "lg")}<div class="tn">${esc(ht.name)}</div></div>
@@ -106,8 +108,8 @@
       <div class="sec"><div class="sec-h"><h2>À venir</h2><button data-go="scores">Calendrier</button></div><div class="row">${upcoming.map(mcard).join("")}</div></div>
       <div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>
       <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
-      <div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="background:var(--card2)">${n.e}</div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>
-      <p class="note">NexPlay — Every Game. Every Moment.</p>`;
+      <div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>
+      <p class="note">NexPlay — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
     },
 
     scores() {
@@ -182,7 +184,7 @@
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
     }).join("") : `<div class="empty">Statistiques indisponibles avant le coup d'envoi.</div>`;
     $("#sheetBody").innerHTML = `
-      <div class="md-head"><div class="md-comp">${esc(m.comp)} · ${esc(dayLabel(m.d))}</div>
+      <div class="md-head" style="${bg(m.sport, m.id, 800, 0.3, 0.92)}"><div class="md-comp">${esc(m.comp)} · ${esc(dayLabel(m.d))}</div>
         <div class="md-score">
           <div>${badge(m.home, "lg")}<div class="tn">${esc(h.name)}</div></div>
           <div><div class="big"><span data-k="${m.id}:hs">${hasScore(m) ? m.hs : "–"}</span> : <span data-k="${m.id}:as">${hasScore(m) ? m.as : "–"}</span></div><div style="margin-top:4px">${isLive(m) ? `<span class="live-pill"><span data-k="${m.id}:min">${typeof m.minute === "number" ? m.minute + "'" : esc(m.minute)}</span></span>` : `<span class="ft">${m.status === "ft" ? "Terminé" : esc(m.t)}</span>`}</div></div>
@@ -200,7 +202,7 @@
     const v = VIDEOS.find((x) => x.id === id); if (!v) return;
     $("#sheetBody").innerHTML = `<div style="padding-top:18px"><h2 style="font-size:18px;padding-right:36px">${esc(v.title)}</h2>
       ${v.yt ? `<div class="vplayer"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.yt)}?rel=0&playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
-        : `<div class="vthumb" style="background:linear-gradient(135deg,${v.c[0]},${v.c[1]});margin:14px 0"><span class="tag">${esc(v.tag)}</span><span style="font-weight:800;background:rgba(6,17,31,.65);padding:8px 14px;border-radius:12px">Bientôt disponible</span></div>`}
+        : `<div class="vthumb" style="background-color:${v.c[0]};${bg(v.sp, v.pn, 800, 0.2, 0.75)};margin:14px 0"><span class="tag">${esc(v.tag)}</span><span style="font-weight:800;background:rgba(6,17,31,.65);padding:8px 14px;border-radius:12px">Bientôt disponible</span></div>`}
       <p style="color:var(--mut);font-size:13px">${esc(v.sub)}</p></div>`;
     $("#sheet").hidden = false; delete $("#sheet").dataset.open; document.body.style.overflow = "hidden";
   }

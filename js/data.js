@@ -74,17 +74,36 @@ const STANDINGS = {
    (chaîne de la ligue ou du club, intégration autorisée). Sans identifiant,
    la carte affiche « Bientôt disponible ». */
 const VIDEOS = [
-  { id: "v1", title: "Résumé : Bayern 2-2 PSG", sub: "Ligue des champions · 4 min", tag: "RÉSUMÉ", dur: "4:12", c: ["#0A2A5E", "#1677FF"], yt: "" },
-  { id: "v2", title: "Les plus beaux buts de la semaine", sub: "Football · Top 10", tag: "TOP 10", dur: "6:30", c: ["#C8102E", "#6B3FA0"], yt: "" },
-  { id: "v3", title: "Celtics 111-104 Suns : les temps forts", sub: "NBA · Highlights", tag: "NBA", dur: "9:05", c: ["#1B8A4B", "#1D5FB8"], yt: "" },
-  { id: "v4", title: "Mbappé double la mise à Séville", sub: "LaLiga · Résumé", tag: "RÉSUMÉ", dur: "3:48", c: ["#6B5CE7", "#00D9FF"], yt: "" },
-  { id: "v5", title: "Top 5 actions NBA de la nuit", sub: "NBA · Top 5", tag: "TOP 5", dur: "2:50", c: ["#E0711B", "#B3122B"], yt: "" },
-  { id: "v6", title: "Analyse : le choc Arsenal – Liverpool", sub: "Premier League · Analyse", tag: "ANALYSE", dur: "8:20", c: ["#D8232A", "#0A2A5E"], yt: "" }
+  { id: "v1", sp: "football", pn: 0, title: "Résumé : Bayern 2-2 PSG", sub: "Ligue des champions · 4 min", tag: "RÉSUMÉ", dur: "4:12", c: ["#0A2A5E", "#1677FF"], yt: "" },
+  { id: "v2", sp: "football", pn: 2, title: "Les plus beaux buts de la semaine", sub: "Football · Top 10", tag: "TOP 10", dur: "6:30", c: ["#C8102E", "#6B3FA0"], yt: "" },
+  { id: "v3", sp: "nba", pn: 0, title: "Celtics 111-104 Suns : les temps forts", sub: "NBA · Highlights", tag: "NBA", dur: "9:05", c: ["#1B8A4B", "#1D5FB8"], yt: "" },
+  { id: "v4", sp: "football", pn: 1, title: "Mbappé double la mise à Séville", sub: "LaLiga · Résumé", tag: "RÉSUMÉ", dur: "3:48", c: ["#6B5CE7", "#00D9FF"], yt: "" },
+  { id: "v5", sp: "nba", pn: 1, title: "Top 5 actions NBA de la nuit", sub: "NBA · Top 5", tag: "TOP 5", dur: "2:50", c: ["#E0711B", "#B3122B"], yt: "" },
+  { id: "v6", sp: "football", pn: 3, title: "Analyse : le choc Arsenal – Liverpool", sub: "Premier League · Analyse", tag: "ANALYSE", dur: "8:20", c: ["#D8232A", "#0A2A5E"], yt: "" }
 ];
 
 const NEWS = [
-  { e: "🔁", t: "Mercato d'hiver : les clubs préparent leurs offres", s: "Transferts · il y a 2 h" },
-  { e: "🏆", t: "Ligue des champions : le point avant la dernière journée de poule", s: "Football · il y a 4 h" },
-  { e: "🏀", t: "NBA Cup : les Celtics et le Thunder en tête de leur groupe", s: "NBA · il y a 6 h" },
-  { e: "🩹", t: "Infirmerie : le point sur les blessés du week-end", s: "Football · hier" }
+  { sp: "football", pn: 4, e: "🔁", t: "Mercato d'hiver : les clubs préparent leurs offres", s: "Transferts · il y a 2 h" },
+  { sp: "football", pn: 0, e: "🏆", t: "Ligue des champions : le point avant la dernière journée de poule", s: "Football · il y a 4 h" },
+  { sp: "nba", pn: 2, e: "🏀", t: "NBA Cup : les Celtics et le Thunder en tête de leur groupe", s: "NBA · il y a 6 h" },
+  { sp: "football", pn: 1, e: "🩹", t: "Infirmerie : le point sur les blessés du week-end", s: "Football · hier" }
 ];
+
+/* Photos libres de droits (Unsplash License) — chargées depuis images.unsplash.com.
+   Si une photo ne charge pas, le dégradé de secours reste affiché. */
+const PHOTOS = {
+  football: [
+    ["1762013315117-1c8005ad2b41", "Eduard Delputte"],
+    ["1549333580-4cb2c5c8e421", "Christopher Alvarenga"],
+    ["1780255440268-294ac67d0d9a", "Anton Borzenkov"],
+    ["1777715330440-025d52e54435", "Tanya Barrow"],
+    ["1710788901525-c481abf1487c", "Fahim mohammed jaseem"]
+  ],
+  nba: [
+    ["1662065931035-2e7b2dc03ef8", "Ludo Poiré"],
+    ["1559369064-c4d65141e408", "Patrick Schöpflin"],
+    ["1669046239665-5dcfc2ecc468", "Jorgen Hendriksen"]
+  ]
+};
+const photoUrl = (p, w = 800) => `https://images.unsplash.com/photo-${p[0]}?auto=format&fit=crop&q=70&w=${w}`;
+const photoFor = (sport, n = 0) => { const a = PHOTOS[sport === "nba" ? "nba" : "football"]; return a[Math.abs(n) % a.length]; };

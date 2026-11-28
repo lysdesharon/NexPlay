@@ -1,5 +1,5 @@
 /* NexPlay — service worker : l'app marche hors ligne */
-const VERSION = "nexplay-v1";
+const VERSION = "nexplay-v2";
 const SHELL = [
   "./", "./index.html", "./css/style.css", "./js/data.js", "./js/app.js",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"
@@ -21,8 +21,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Polices Google : mise en cache à la volée
-  if (url.hostname.includes("fonts.googleapis.com") || url.hostname.includes("fonts.gstatic.com")) {
+  // Polices Google et photos Unsplash : mise en cache à la volée
+  if (url.hostname.includes("fonts.googleapis.com") || url.hostname.includes("fonts.gstatic.com") || url.hostname === "images.unsplash.com") {
     e.respondWith(caches.open(VERSION).then(async (c) => {
       const hit = await c.match(req);
       const net = fetch(req).then((r) => { c.put(req, r.clone()); return r; }).catch(() => hit);

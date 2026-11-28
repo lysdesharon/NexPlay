@@ -25,3 +25,8 @@ Netlify (la clé reste côté serveur), puis remplacer `MATCHES`/`STANDINGS` dan
 ## Vidéos
 Dans `js/data.js`, renseigner `yt` avec l'identifiant d'une vidéo YouTube d'une chaîne officielle
 (ligue ou club, intégration autorisée). Sans identifiant, la carte affiche « Bientôt disponible ».
+
+## Photos
+Les photos viennent d'Unsplash (licence Unsplash, usage libre) et sont chargées depuis images.unsplash.com ;
+les crédits des photographes sont affichés en bas de l'accueil. Ce ne sont pas des photos de vrais matchs
+de ces équipes : les photos d'agences (AFP, Getty…) sont sous licence payante.

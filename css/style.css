@@ -176,3 +176,16 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
   .sheet-panel{max-width:560px;margin:0 auto}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Photos */
+.mcard{padding:0;overflow:hidden}
+.mcard .ph{height:78px;display:flex;align-items:flex-end;padding:10px 14px;background-color:var(--card2)}
+.mcard .ph .top{width:100%;margin:0;color:#dbe8f5;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.mcard .mrow{padding:4px 14px}
+.mcard .mrow:last-child{padding-bottom:12px}
+.mcard .mrow:nth-of-type(1){padding-top:10px}
+.hero{background-size:cover;background-position:center;min-height:210px}
+.news .img{background-color:var(--card2);background-size:cover;background-position:center;position:relative;overflow:hidden}
+.news .img span{position:absolute;right:6px;bottom:4px;font-size:20px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.md-head{margin:34px -16px 0;border-radius:0;padding:26px 16px 16px;background-color:var(--card)}
+.vthumb{background-size:cover;background-position:center}
