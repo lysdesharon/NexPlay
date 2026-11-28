@@ -1,0 +1,280 @@
+/* NexPlay — logique de l'application (vanilla JS, PWA) */
+(() => {
+  "use strict";
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("nexplay." + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("nexplay." + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+  };
+
+  const state = {
+    tab: store.get("tab", "home"),
+    sport: store.get("sport", "all"),
+    day: 0,
+    comp: store.get("comp", "Ligue 1"),
+    favs: new Set(store.get("favs", [])),
+    q: "",
+    heroIdx: 0
+  };
+
+  /* ---------- utilitaires ---------- */
+  const team = (k) => TEAMS[k];
+  const badge = (k, cls = "") => {
+    const t = team(k);
+    return `<div class="badge ${cls}" style="background:${t.color}">${esc(t.short.slice(0, 3))}</div>`;
+  };
+  const dayDate = (d) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + d); return x; };
+  const dayLabel = (d) => d === 0 ? "Aujourd'hui" : d === 1 ? "Demain" : d === -1 ? "Hier"
+    : dayDate(d).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  const isLive = (m) => m.status === "live";
+  const hasScore = (m) => m.status !== "ns";
+  const statusTxt = (m) => isLive(m)
+    ? `<span class="live-pill">${typeof m.minute === "number" ? m.minute + "'" : esc(m.minute)}</span>`
+    : m.status === "ft" ? `<span class="ft">Terminé</span>` : `<span>${esc(m.t)}</span>`;
+  const vid = (v, big) => `
+    <div class="vcard" data-video="${v.id}">
+      <div class="vthumb" style="background:linear-gradient(135deg,${v.c[0]},${v.c[1]})">
+        <span class="tag">${esc(v.tag)}</span><span class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="dur">${esc(v.dur)}</span>
+      </div>
+      <h3>${esc(v.title)}</h3><p>${esc(v.sub)}</p>
+    </div>`;
+
+  const sortM = (a, b) => (isLive(b) - isLive(a)) || a.t.localeCompare(b.t);
+  const byDay = (d) => MATCHES.filter((m) => m.d === d && (state.sport === "all" || m.sport === state.sport)).sort(sortM);
+  const matchById = (id) => MATCHES.find((m) => m.id === Number(id));
+
+  /* ---------- cartes ---------- */
+  function mcard(m) {
+    const h = team(m.home), a = team(m.away);
+    const lead = hasScore(m) ? (m.hs > m.as ? "h" : m.as > m.hs ? "a" : "") : "";
+    return `<div class="mcard" data-match="${m.id}">
+      <div class="top"><span>${esc(m.comp)}</span>${statusTxt(m)}</div>
+      <div class="mrow">${badge(m.home, "sm")}<span class="n">${esc(h.name)}</span><span class="s ${lead === "h" ? "w" : ""}" data-k="${m.id}:hs">${hasScore(m) ? m.hs : ""}</span></div>
+      <div class="mrow">${badge(m.away, "sm")}<span class="n">${esc(a.name)}</span><span class="s ${lead === "a" ? "w" : ""}" data-k="${m.id}:as">${hasScore(m) ? m.as : ""}</span></div>
+    </div>`;
+  }
+  function mli(m) {
+    const h = team(m.home), a = team(m.away);
+    const lead = hasScore(m) ? (m.hs > m.as ? "h" : m.as > m.hs ? "a" : "") : "";
+    return `<div class="mli" data-match="${m.id}">
+      <div class="st">${statusTxt(m)}</div>
+      <div class="tm"><div>${badge(m.home, "sm")}<span class="n">${esc(h.name)}</span></div><div>${badge(m.away, "sm")}<span class="n">${esc(a.name)}</span></div></div>
+      <div class="sc"><b class="${lead === "h" ? "w" : ""}" data-k="${m.id}:hs">${hasScore(m) ? m.hs : "–"}</b><b class="${lead === "a" ? "w" : ""}" data-k="${m.id}:as">${hasScore(m) ? m.as : "–"}</b></div>
+    </div>`;
+  }
+  function grouped(list) {
+    if (!list.length) return `<div class="empty"><b>Aucun match</b>Rien au programme pour ce filtre.</div>`;
+    const g = {};
+    list.forEach((m) => (g[m.comp] ||= []).push(m));
+    return Object.entries(g).map(([c, ms]) => `<div class="group"><div class="group-h"><i></i>${esc(c)}</div>${ms.map(mli).join("")}</div>`).join("");
+  }
+  const sportChips = () => `<div class="chips" data-chips="sport">
+    ${[["all", "Tout"], ["football", "⚽ Football"], ["nba", "🏀 NBA"]].map(([k, l]) => `<button class="chip ${state.sport === k ? "on" : ""}" data-sport="${k}">${l}</button>`).join("")}</div>`;
+
+  /* ---------- vues ---------- */
+  function heroList() {
+    const live = MATCHES.filter(isLive);
+    return live.length ? live : MATCHES.filter((m) => m.d === 0).slice(0, 3);
+  }
+  function heroHtml() {
+    const hero = heroList();
+    const h = hero[state.heroIdx % hero.length];
+    const ht = team(h.home), at = team(h.away);
+    return `<div class="hero" data-match="${h.id}">
+        <div class="meta">${isLive(h) ? '<span class="live-pill">EN DIRECT</span>' : ""}<span>${esc(h.comp)}</span></div>
+        <div class="teams">
+          <div>${badge(h.home, "lg")}<div class="tn">${esc(ht.name)}</div></div>
+          <div class="score"><span data-k="${h.id}:hs">${hasScore(h) ? h.hs : "–"}</span> : <span data-k="${h.id}:as">${hasScore(h) ? h.as : "–"}</span></div>
+          <div>${badge(h.away, "lg")}<div class="tn">${esc(at.name)}</div></div>
+        </div>
+        <div class="meta" style="justify-content:center">${isLive(h) ? `<span data-k="${h.id}:min">${typeof h.minute === "number" ? h.minute + "'" : esc(h.minute)}</span>` : esc(h.t)}</div>
+        <div class="cta"><span class="btn">Voir le match</span></div>
+      </div>
+      <div class="dots">${hero.map((_, i) => `<i class="${i === state.heroIdx % hero.length ? "on" : ""}"></i>`).join("")}</div>`;
+  }
+
+  const views = {
+    home() {
+      const live = MATCHES.filter(isLive);
+      const upcoming = MATCHES.filter((m) => m.status === "ns" && m.d <= 1).sort((a, b) => a.d - b.d || a.t.localeCompare(b.t));
+      const results = MATCHES.filter((m) => m.status === "ft").slice(0, 6);
+      return `<span class="demo">● Mode démo — données fictives</span><div id="heroBox">${heroHtml()}</div>
+      ${live.length ? `<div class="sec"><div class="sec-h"><h2>En direct</h2><button data-go="scores">Tout voir</button></div><div class="row">${live.map(mcard).join("")}</div></div>` : ""}
+      <div class="sec"><div class="sec-h"><h2>À venir</h2><button data-go="scores">Calendrier</button></div><div class="row">${upcoming.map(mcard).join("")}</div></div>
+      <div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>
+      <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
+      <div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="background:var(--card2)">${n.e}</div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>
+      <p class="note">NexPlay — Every Game. Every Moment.</p>`;
+    },
+
+    scores() {
+      const days = [-2, -1, 0, 1, 2, 3, 4];
+      return `${sportChips()}
+      <div class="dates">${days.map((d) => { const x = dayDate(d); return `<button class="dpill ${state.day === d ? "on" : ""}" data-day="${d}"><small>${x.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</small><b>${x.getDate()}</b></button>`; }).join("")}</div>
+      <div class="pad" style="color:var(--mut);font-size:12.5px;font-weight:600;text-transform:capitalize">${esc(dayLabel(state.day))}</div>
+      ${grouped(byDay(state.day))}`;
+    },
+
+    videos() {
+      return `<div class="sec" style="margin-top:8px"><div class="sec-h"><h2>Vidéos</h2></div><div class="vgrid">${VIDEOS.map((v) => vid(v)).join("")}</div></div>
+      <p class="note">Les vidéos proviendront des chaînes officielles des ligues et des clubs (lecture intégrée autorisée).</p>`;
+    },
+
+    standings() {
+      const comps = Object.keys(STANDINGS);
+      const rows = STANDINGS[state.comp];
+      const nba = state.comp === "NBA";
+      const head = nba
+        ? `<div class="trow h nba"><span>#</span><span>Équipe</span><span>V</span><span>D</span><span>%</span><span></span></div>`
+        : `<div class="trow h"><span>#</span><span>Équipe</span><span>J</span><span>V</span><span>N</span><span>D</span><span>Pts</span></div>`;
+      const body = rows.map((r, i) => {
+        const pos = `<span class="pos ${!nba && i === 0 ? "q1" : !nba && i === 1 ? "q2" : ""}">${i + 1}</span>`;
+        const t = `<span class="t">${badge(r[0], "sm")}<span>${esc(team(r[0]).name)}</span></span>`;
+        if (nba) { const pct = ((r[2] / (r[2] + r[3])) * 100).toFixed(0); return `<div class="trow nba">${pos}${t}<span>${r[2]}</span><span>${r[3]}</span><span>${pct}%</span><span></span></div>`; }
+        const [, j, v, n, d, p] = r;
+        return `<div class="trow">${pos}${t}<span>${j}</span><span>${v}</span><span>${n}</span><span>${d}</span><span class="p">${p}</span></div>`;
+      }).join("");
+      return `<div class="chips" style="margin-top:6px">${comps.map((c) => `<button class="chip ${state.comp === c ? "on" : ""}" data-comp="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      <div class="table">${head}${body}</div>
+      <p class="note">Classements de démonstration.</p>`;
+    },
+
+    favs() {
+      const ids = [...state.favs];
+      const list = MATCHES.filter((m) => state.favs.has(m.home) || state.favs.has(m.away)).sort((a, b) => a.d - b.d || sortM(a, b));
+      const picker = `<div class="sec"><div class="sec-h"><h2>${ids.length ? "Mes équipes" : "Choisis tes équipes"}</h2></div>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible">${Object.keys(TEAMS).map((k) => `<button class="chip ${state.favs.has(k) ? "on" : ""}" data-fav="${k}">${esc(TEAMS[k].name)}</button>`).join("")}</div></div>`;
+      const body = ids.length ? (list.length ? `<div class="sec"><div class="sec-h"><h2>Leurs matchs</h2></div>${grouped(list)}</div>` : `<div class="empty"><b>Pas de match prévu</b>Tes équipes ne jouent pas dans la période affichée.</div>`) : "";
+      return picker + body;
+    },
+
+    search() {
+      const q = state.q.trim().toLowerCase();
+      const list = MATCHES.filter((m) => [team(m.home).name, team(m.away).name, m.comp].join(" ").toLowerCase().includes(q)).sort((a, b) => a.d - b.d);
+      return `<div class="sec" style="margin-top:6px"><div class="sec-h"><h2>Résultats pour « ${esc(state.q)} »</h2></div></div>${grouped(list)}`;
+    }
+  };
+
+  /* ---------- rendu ---------- */
+  const view = $("#view");
+  function render(keepScroll) {
+    const y = window.scrollY;
+    const name = state.q.trim() ? "search" : state.tab;
+    view.innerHTML = views[name]();
+    $$(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+    if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+  }
+  function go(tab) { state.tab = tab; state.q = ""; $("#searchInput").value = ""; store.set("tab", tab); render(); }
+
+  /* ---------- fiche match ---------- */
+  function openMatch(id, tab = "sum") {
+    const m = matchById(id); if (!m) return;
+    const h = team(m.home), a = team(m.away);
+    const ev = (m.events || []).slice().sort((x, y) => y[0] - x[0]);
+    const sumHtml = m.sport === "nba"
+      ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">Statistiques disponibles pendant le match.</div>`)
+      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : "Aucun évènement marquant."}</div>`);
+    const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
+      const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
+      return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
+    }).join("") : `<div class="empty">Statistiques indisponibles avant le coup d'envoi.</div>`;
+    $("#sheetBody").innerHTML = `
+      <div class="md-head"><div class="md-comp">${esc(m.comp)} · ${esc(dayLabel(m.d))}</div>
+        <div class="md-score">
+          <div>${badge(m.home, "lg")}<div class="tn">${esc(h.name)}</div></div>
+          <div><div class="big"><span data-k="${m.id}:hs">${hasScore(m) ? m.hs : "–"}</span> : <span data-k="${m.id}:as">${hasScore(m) ? m.as : "–"}</span></div><div style="margin-top:4px">${isLive(m) ? `<span class="live-pill"><span data-k="${m.id}:min">${typeof m.minute === "number" ? m.minute + "'" : esc(m.minute)}</span></span>` : `<span class="ft">${m.status === "ft" ? "Terminé" : esc(m.t)}</span>`}</div></div>
+          <div>${badge(m.away, "lg")}<div class="tn">${esc(a.name)}</div></div>
+        </div></div>
+      <div class="tabs2"><button class="${tab === "sum" ? "on" : ""}" data-mtab="sum" data-id="${m.id}">${m.sport === "nba" ? "Joueurs" : "Résumé"}</button><button class="${tab === "stats" ? "on" : ""}" data-mtab="stats" data-id="${m.id}">Stats</button></div>
+      <div>${tab === "sum" ? sumHtml : statsHtml}</div>
+      <div class="chips" style="padding:16px 0 0;flex-wrap:wrap">
+        <button class="chip ${state.favs.has(m.home) ? "on" : ""}" data-fav="${m.home}" data-sheetfav="${m.id}">♥ Suivre ${esc(h.short)}</button>
+        <button class="chip ${state.favs.has(m.away) ? "on" : ""}" data-fav="${m.away}" data-sheetfav="${m.id}">♥ Suivre ${esc(a.short)}</button>
+      </div>`;
+    $("#sheet").hidden = false; $("#sheet").dataset.open = m.id; document.body.style.overflow = "hidden";
+  }
+  function openVideo(id) {
+    const v = VIDEOS.find((x) => x.id === id); if (!v) return;
+    $("#sheetBody").innerHTML = `<div style="padding-top:18px"><h2 style="font-size:18px;padding-right:36px">${esc(v.title)}</h2>
+      ${v.yt ? `<div class="vplayer"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.yt)}?rel=0&playsinline=1" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`
+        : `<div class="vthumb" style="background:linear-gradient(135deg,${v.c[0]},${v.c[1]});margin:14px 0"><span class="tag">${esc(v.tag)}</span><span style="font-weight:800;background:rgba(6,17,31,.65);padding:8px 14px;border-radius:12px">Bientôt disponible</span></div>`}
+      <p style="color:var(--mut);font-size:13px">${esc(v.sub)}</p></div>`;
+    $("#sheet").hidden = false; delete $("#sheet").dataset.open; document.body.style.overflow = "hidden";
+  }
+  function closeSheet() { $("#sheet").hidden = true; delete $("#sheet").dataset.open; $("#sheetBody").innerHTML = ""; document.body.style.overflow = ""; }
+
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 1800);
+  }
+  function toggleFav(k) {
+    state.favs.has(k) ? state.favs.delete(k) : state.favs.add(k);
+    store.set("favs", [...state.favs]);
+    toast(state.favs.has(k) ? `♥ ${TEAMS[k].name} ajouté aux favoris` : `${TEAMS[k].name} retiré`);
+  }
+
+  /* ---------- événements ---------- */
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab],[data-match],[data-video],[data-sport],[data-day],[data-comp],[data-fav],[data-go],[data-close],[data-mtab]");
+    if (!t) return;
+    if (t.matches("[data-close]")) return closeSheet();
+    if (t.dataset.mtab) return openMatch(t.dataset.id, t.dataset.mtab);
+    if (t.dataset.fav) {
+      toggleFav(t.dataset.fav);
+      if (t.dataset.sheetfav) openMatch(t.dataset.sheetfav, $(".tabs2 .on")?.dataset.mtab || "sum"); else render(true);
+      return;
+    }
+    if (t.dataset.tab) return go(t.dataset.tab);
+    if (t.dataset.go) return go(t.dataset.go);
+    if (t.dataset.match) return openMatch(t.dataset.match);
+    if (t.dataset.video) return openVideo(t.dataset.video);
+    if (t.dataset.sport) { state.sport = t.dataset.sport; store.set("sport", state.sport); return render(true); }
+    if (t.dataset.day) { state.day = Number(t.dataset.day); return render(true); }
+    if (t.dataset.comp) { state.comp = t.dataset.comp; store.set("comp", state.comp); return render(true); }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+  $("#searchBtn").addEventListener("click", () => {
+    const bar = $("#searchBar"); bar.hidden = !bar.hidden;
+    if (!bar.hidden) $("#searchInput").focus(); else { state.q = ""; $("#searchInput").value = ""; render(); }
+  });
+  $("#searchInput").addEventListener("input", (e) => { state.q = e.target.value; render(); });
+
+  /* ---------- simulation du direct (mode démo) ---------- */
+  function tick() {
+    MATCHES.filter(isLive).forEach((m) => {
+      if (m.sport === "football") {
+        m.minute = Math.min(90, m.minute + 1);
+        if (Math.random() < 0.06) { Math.random() < 0.5 ? m.hs++ : m.as++; }
+        if (m.minute >= 90) { m.status = "ft"; }
+      } else {
+        m.hs += Math.floor(Math.random() * 4); m.as += Math.floor(Math.random() * 4);
+      }
+    });
+    $$("[data-k]").forEach((el) => {
+      const [id, f] = el.dataset.k.split(":"); const m = matchById(id); if (!m) return;
+      el.textContent = f === "min" ? (typeof m.minute === "number" ? m.minute + "'" : m.minute) : m[f];
+    });
+  }
+  setInterval(tick, 12000);
+  setInterval(() => {
+    const box = $("#heroBox");
+    if (box && state.tab === "home" && !state.q && $("#sheet").hidden) { state.heroIdx++; box.innerHTML = heroHtml(); }
+  }, 7000);
+
+  /* ---------- PWA ---------- */
+  let deferred;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("#installBtn").hidden = false; });
+  $("#installBtn").addEventListener("click", async () => {
+    if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { $("#installBtn").hidden = true; toast("NexPlay est installée ✓"); });
+  const net = () => ($("#offline").hidden = navigator.onLine);
+  window.addEventListener("online", net); window.addEventListener("offline", net); net();
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
+  render();
+})();
