@@ -1,7 +1,7 @@
 /* NexPlay — service worker : l'app marche hors ligne */
-const VERSION = "nexplay-v6";
+const VERSION = "nexplay-v7";
 const SHELL = [
-  "./", "./index.html", "./css/style.css", "./js/data.js", "./js/api.js", "./js/app.js",
+  "./", "./index.html", "./about.html", "./privacy.html", "./css/style.css", "./js/data.js", "./js/api.js", "./js/app.js",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
 ];
 
