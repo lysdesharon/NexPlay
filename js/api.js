@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
-const APP_VERSION = "v7";
+const APP_VERSION = "v8";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -71,7 +71,8 @@ const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const sameTeam = (x, y) => {
   x = norm(x); y = norm(y);
   if (!x || !y) return false;
-  if (x === y || x.includes(y) || y.includes(x)) return true;
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x))) return true;
   const tx = x.split(" ").filter((t) => t.length >= 4), ty = y.split(" ").filter((t) => t.length >= 4);
   return tx.some((t) => ty.includes(t));
 };
@@ -178,6 +179,7 @@ async function loadLive() {
   if (LIVE.mode !== "real") { // première bascule : on retire les données fictives
     MATCHES.length = 0;
     Object.keys(STANDINGS).forEach((k) => delete STANDINGS[k]);
+    Object.keys(TEAMS).forEach((k) => { if (!/^(fd|nb|af)\d/.test(k)) delete TEAMS[k]; }); // équipes fictives
   }
   MATCHES.length = 0;
   MATCHES.push(...real);
@@ -198,4 +200,12 @@ async function loadAnnouncements() {
     const a = await getJSON("announcements.json?" + Date.now(), 5000);
     return { ticker: a.ticker || [], news: a.news || [], videos: a.videos || [] };
   } catch { return { ticker: [], news: [], videos: [] }; }
+}
+
+async function loadFeed() {
+  try {
+    const d = await getJSON("/.netlify/functions/news", 8000);
+    return (Array.isArray(d.items) ? d.items : []).filter((i) => i && i.title && /^https?:\/\//i.test(i.url || ""));
+  }
+  catch { return []; }
 }

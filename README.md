@@ -38,11 +38,35 @@ Troisième clé : API-Football (api-football.com), variable Netlify `API_FOOTBAL
 - Réglage : `LIVE_TTL_SECONDS` (défaut 120). Avec un plan payant, on peut descendre à 15–30 secondes.
 - Compétitions suivies : modifiables avec `FOOTBALL_LEAGUES` (identifiants API-Football séparés par des tirets).
 
-## Bandeau d'annonces, actualités, vidéos
-Tout se modifie dans `announcements.json` (éditable depuis GitHub sur téléphone) :
-- `ticker` : phrases qui défilent dans le bandeau (les matchs en direct s'y ajoutent automatiquement)
-- `news` : `{ "title": "...", "sub": "...", "emoji": "📰", "sport": "football" }`
-- `videos` : `{ "title": "...", "sub": "...", "tag": "RÉSUMÉ", "dur": "4:12", "yt": "IDENTIFIANT_YOUTUBE", "sport": "nba" }`
+## Actualités et transferts
+Onglet **Actus** : transferts, actualités et vidéos. Tout se modifie dans `announcements.json` (éditable depuis l'app GitHub sur téléphone), le site se met à jour dès l'enregistrement.
+
+Transfert :
+```json
+{ "type": "transfer", "player": "Prénom Nom", "from": "Club A", "to": "Club B", "fee": "20 M€",
+  "status": "officiel", "date": "2026-11-28", "sport": "football",
+  "text": "Détails du transfert.\nDeuxième paragraphe.", "source": "Communiqué du club", "url": "https://..." }
+```
+Actualité :
+```json
+{ "type": "news", "title": "Titre", "sub": "Résumé court", "text": "Texte complet", "date": "2026-11-28",
+  "sport": "nba", "emoji": "🏀", "source": "Nom de la source", "url": "https://...", "image": "https://..." }
+```
+- `status` : `officiel` (vert), `rumeur` (orange) ou autre mot libre.
+- Les écussons s'affichent automatiquement quand le club est dans les matchs chargés, sinon ce sont des initiales.
+- Écris tes propres textes et cite ta source : ne copie pas les articles d'autres sites (droit d'auteur, et Google AdSense refuse le contenu copié).
+- Garde `"news": []` vide s'il n'y a rien à annoncer.
+
+### « À lire ailleurs » (optionnel)
+Variable Netlify `NEWS_FEEDS` : `Nom|https://adresse-du-flux, Nom2|https://autre-flux`.
+L'app affiche seulement les titres avec un lien vers le site d'origine (jamais le texte). Vérifie que les conditions de chaque flux RSS autorisent cet usage. Sans variable, cette section n'apparaît pas.
+
+## Bandeau d'annonces
+Dans `announcements.json`, `ticker` : phrases qui défilent dans le bandeau (les matchs en direct s'y ajoutent automatiquement).
+
+## Vidéos
+Dans `announcements.json`, `videos` : `{ "title": "...", "sub": "...", "tag": "RÉSUMÉ", "dur": "4:12", "yt": "IDENTIFIANT_YOUTUBE", "sport": "nba" }`
+(chaîne officielle d'une ligue ou d'un club, intégration autorisée). Les vidéos sont dans l'onglet Actus → Vidéos.
 
 ## Logos et photos
 Les écussons football sont fournis par l'API football-data.org (affichés tels quels, pas copiés dans le dépôt).

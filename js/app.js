@@ -11,7 +11,8 @@
   };
 
   const state = {
-    tab: store.get("tab", "home"),
+    tab: store.get("tab", "home") === "videos" ? "news" : store.get("tab", "home"),
+    nf: "all",
     sport: store.get("sport", "all"),
     day: 0,
     comp: store.get("comp", "Ligue 1"),
@@ -103,6 +104,66 @@
       <div class="dots">${hero.map((_, i) => `<i class="${i === state.heroIdx % hero.length ? "on" : ""}"></i>`).join("")}</div>`;
   }
 
+  /* ---------- actualités & transferts ---------- */
+  const safeUrl = (u) => (/^https:\/\//i.test(u || "") ? u : "");
+  function relTime(iso) {
+    if (!iso) return "";
+    const t = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso + "T12:00:00" : iso);
+    if (isNaN(t)) return "";
+    const min = Math.round((Date.now() - t) / 60000);
+    if (min < 1) return "à l'instant";
+    if (min < 60) return `il y a ${min} min`;
+    if (min < 1440) return `il y a ${Math.round(min / 60)} h`;
+    if (min < 2880) return "hier";
+    return t.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  }
+  function clubBadge(name) {
+    const ks = Object.keys(TEAMS).filter((x) => sameTeamName(TEAMS[x].name, name));
+    const k = ks.find((x) => TEAMS[x].crest) || ks[0];
+    if (k) return badge(k, "sm");
+    const ini = String(name || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+    return `<div class="badge sm" style="background:${hashColor(name || "?")}"><span>${esc(ini)}</span></div>`;
+  }
+  const sameTeamName = (x, y) => typeof sameTeam === "function" && sameTeam(x, y);
+  const statusPill = (s) => {
+    const v = String(s || "").toLowerCase();
+    if (!v) return "";
+    const cls = v.startsWith("off") ? "ok" : v.startsWith("rum") ? "warn" : "";
+    return `<span class="pill ${cls}">${esc(v.toUpperCase())}</span>`;
+  };
+  const transferCard = (n) => `
+    <div class="tcard" data-news="${esc(n.id)}">
+      <div class="tc-top">${statusPill(n.status)}<span>${esc(relTime(n.date))}</span></div>
+      <div class="tc-name">${esc(n.player || n.title)}</div>
+      <div class="tc-move">
+        <div class="tc-club">${clubBadge(n.from)}<span>${esc(n.from || "—")}</span></div>
+        <div class="tc-arrow">→</div>
+        <div class="tc-club">${clubBadge(n.to)}<span>${esc(n.to || "—")}</span></div>
+      </div>
+      <div class="tc-fee">${esc(n.fee || "Montant non communiqué")}</div>
+    </div>`;
+  const newsCard = (n) => `
+    <div class="news" data-news="${esc(n.id)}">
+      <div class="img" style="${n.image ? `background-image:linear-gradient(180deg,rgba(6,17,31,.05),rgba(6,17,31,.5)),url('${esc(n.image)}');background-size:cover;background-position:center` : bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div>
+      <div><h3>${esc(n.title)}</h3><p>${esc(n.sub || "")}${n.sub && n.date ? " · " : ""}${esc(relTime(n.date))}</p></div>
+    </div>`;
+  const feedItem = (f) => `<a class="feed" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer"><div><h3>${esc(f.title)}</h3><p>${esc(f.source)}${f.date ? " · " + esc(relTime(f.date)) : ""}</p></div><span>↗</span></a>`;
+  const transfers = () => NEWS.filter((n) => n.type === "transfer");
+  const articles = () => NEWS.filter((n) => n.type !== "transfer");
+  function openNews(id) {
+    const n = NEWS.find((x) => x.id === id); if (!n) return;
+    const url = safeUrl(n.url);
+    const paras = String(n.text || n.sub || "").split(/\n+/).filter(Boolean).map((t) => `<p style="margin:10px 0;color:#c9d8e8;line-height:1.55">${esc(t)}</p>`).join("");
+    $("#sheetBody").innerHTML = `<div style="padding-top:18px">
+      ${n.type === "transfer" ? `<div style="margin-bottom:12px">${transferCard(n).replace('data-news="' + esc(n.id) + '"', "")}</div>` : `<div class="news-hero" style="${n.image ? `background-image:linear-gradient(180deg,rgba(6,17,31,.1),rgba(6,17,31,.85)),url('${esc(n.image)}')` : bg(n.sp, n.pn, 800, 0.1, 0.85)}"></div>`}
+      <h2 style="font-size:19px;padding-right:34px;line-height:1.3">${esc(n.title)}</h2>
+      <p style="color:var(--mut);font-size:12.5px;margin-top:6px">${esc(n.source || "")}${n.source && n.date ? " · " : ""}${esc(relTime(n.date))}</p>
+      ${paras}
+      ${url ? `<p style="margin-top:14px"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Lire la source ↗</a></p>` : ""}
+    </div>`;
+    $("#sheet").hidden = false; delete $("#sheet").dataset.open; document.body.style.overflow = "hidden";
+  }
+
   const modeBanner = () => LIVE.mode === "real"
     ? `<span class="demo ok">● Données réelles — football${LIVE.nba ? " + NBA" : ""}${LIVE.live ? " · direct (minute et évènements)" : " · scores différés"}</span>${LIVE.liveTried && !LIVE.live ? `<span class="demo">Direct indisponible : ${esc(LIVE.why.live || "…")}</span>` : ""}`
     : `<span class="demo">● Mode démo — données fictives · football : ${esc(LIVE.why.football || "…")} · NBA : ${esc(LIVE.why.nba || "…")}</span>`;
@@ -128,7 +189,8 @@
       <div class="sec"><div class="sec-h"><h2>À venir</h2><button data-go="scores">Calendrier</button></div><div class="row">${upcoming.map(mcard).join("")}</div></div>
       ${VIDEOS.length ? `<div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>` : ""}
       <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
-      ${NEWS.length ? `<div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>` : ""}
+      ${transfers().length ? `<div class="sec"><div class="sec-h"><h2>Transferts</h2><button data-nf="transfer" data-go="news">Tout voir</button></div><div class="row">${transfers().slice(0, 6).map(transferCard).join("")}</div></div>` : ""}
+      ${articles().length ? `<div class="sec"><div class="sec-h"><h2>Actualités</h2><button data-nf="news" data-go="news">Tout voir</button></div><div class="pad">${articles().slice(0, 4).map(newsCard).join("")}</div></div>` : ""}
       <p class="note">${LIVE.mode === "real" ? "Football : football-data.org" + (LIVE.live ? " et API-Football (direct)" : " (scores différés)") + " · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay ${APP_VERSION} — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
     },
 
@@ -138,6 +200,18 @@
       <div class="dates">${days.map((d) => { const x = dayDate(d); return `<button class="dpill ${state.day === d ? "on" : ""}" data-day="${d}"><small>${x.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", "")}</small><b>${x.getDate()}</b></button>`; }).join("")}</div>
       <div class="pad" style="color:var(--mut);font-size:12.5px;font-weight:600;text-transform:capitalize">${esc(dayLabel(state.day))}</div>
       ${grouped(byDay(state.day))}`;
+    },
+
+    news() {
+      const chips = [["all", "Tout"], ["transfer", "Transferts"], ["news", "Actus"], ["videos", "Vidéos"]];
+      const head = `<div class="chips" style="margin-top:6px">${chips.map(([k, l]) => `<button class="chip ${state.nf === k ? "on" : ""}" data-nf="${k}">${l}</button>`).join("")}</div>`;
+      if (state.nf === "videos") return head + views.videos();
+      let body = "";
+      if (state.nf !== "news" && transfers().length) body += `<div class="sec"><div class="sec-h"><h2>Transferts</h2></div><div class="pad tgrid">${transfers().map(transferCard).join("")}</div></div>`;
+      if (state.nf !== "transfer" && articles().length) body += `<div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${articles().map(newsCard).join("")}</div></div>`;
+      if (state.nf !== "transfer" && FEED.length) body += `<div class="sec"><div class="sec-h"><h2>À lire ailleurs</h2></div><div class="pad">${FEED.map(feedItem).join("")}<p class="note" style="padding:6px 0 0">Titres et liens vers les sites d'origine.</p></div></div>`;
+      if (!body) body = `<div class="empty"><b>Aucune actualité pour l'instant</b>Les transferts et les nouvelles apparaîtront ici.</div>`;
+      return head + body;
     },
 
     videos() {
@@ -250,7 +324,7 @@
 
   /* ---------- événements ---------- */
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-match],[data-video],[data-sport],[data-day],[data-comp],[data-fav],[data-go],[data-close],[data-mtab]");
+    const t = e.target.closest("[data-tab],[data-match],[data-video],[data-sport],[data-day],[data-comp],[data-fav],[data-go],[data-close],[data-mtab],[data-news],[data-nf]");
     if (!t) return;
     if (t.matches("[data-close]")) return closeSheet();
     if (t.dataset.mtab) return openMatch(t.dataset.id, t.dataset.mtab);
@@ -259,8 +333,10 @@
       if (t.dataset.sheetfav) openMatch(t.dataset.sheetfav, $(".tabs2 .on")?.dataset.mtab || "sum"); else render(true);
       return;
     }
+    if (t.dataset.news) return openNews(t.dataset.news);
+    if (t.dataset.nf) { state.nf = t.dataset.nf; if (t.dataset.go) return go("news"); return render(true); }
     if (t.dataset.tab) return go(t.dataset.tab);
-    if (t.dataset.go) return go(t.dataset.go);
+    if (t.dataset.go) { if (t.dataset.go === "videos") state.nf = "videos"; return go(t.dataset.go === "videos" ? "news" : t.dataset.go); }
     if (t.dataset.match) return openMatch(t.dataset.match);
     if (t.dataset.video) return openVideo(t.dataset.video);
     if (t.dataset.sport) { state.sport = t.dataset.sport; store.set("sport", state.sport); return render(true); }
@@ -311,16 +387,28 @@
   function applyAnnouncements() {
     if (LIVE.mode !== "real") return;
     NEWS.length = 0; VIDEOS.length = 0;
-    announce.news.forEach((n, i) => NEWS.push({ sp: n.sport === "nba" ? "nba" : "football", pn: i, e: n.emoji || "📰", t: n.title || "", s: n.sub || "" }));
+    announce.news.forEach((n, i) => NEWS.push({
+      id: "a" + i, type: n.type === "transfer" ? "transfer" : "news", sp: n.sport === "nba" ? "nba" : "football", pn: i,
+      e: n.emoji || (n.type === "transfer" ? "🔁" : "📰"), title: n.title || n.player || "", sub: n.sub || "", text: n.text || "",
+      date: n.date || "", player: n.player || "", from: n.from || "", to: n.to || "", fee: n.fee || "", status: n.status || "",
+      source: n.source || "", url: safeUrl(n.url), image: safeUrl(n.image)
+    }));
+    NEWS.sort((x, y) => String(y.date).localeCompare(String(x.date)));
     announce.videos.forEach((v, i) => VIDEOS.push({ id: "a" + i, sp: v.sport === "nba" ? "nba" : "football", pn: i, title: v.title || "", sub: v.sub || "", tag: v.tag || "VIDÉO", dur: v.dur || "", c: ["#0A2A5E", "#1677FF"], yt: v.yt || "" }));
   }
 
   /* ---------- chargement des vraies données ---------- */
-  const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute, m.events ? m.events.length : 0, m.stats ? m.stats.length : 0])) + LIVE.mode + announce.ticker.join("|");
+  const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute, m.events ? m.events.length : 0, m.stats ? m.stats.length : 0])) + LIVE.mode + announce.ticker.join("|") + FEED.length + NEWS.length;
+  let lastFeed = 0;
   async function refresh(first) {
     let before = sig();
     try { await loadLive(); } catch (e) { LIVE.why.football = "erreur : " + e.message; }
     if (first) { announce = await loadAnnouncements(); applyAnnouncements(); before = ""; }
+    if (LIVE.mode === "real" && (first || Date.now() - lastFeed > 600000)) {
+      lastFeed = Date.now();
+      const f = await loadFeed();
+      FEED.length = 0; FEED.push(...f);
+    }
     buildTicker();
     const openId = $("#sheet").dataset.open;
     if (openId) { const om = matchById(openId); if (om && om.afId) { try { await loadMatchStats(om); } catch { /* stats facultatives */ } } }

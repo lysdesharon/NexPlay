@@ -82,12 +82,15 @@ const VIDEOS = [
   { id: "v6", sp: "football", pn: 3, title: "Analyse : le choc Arsenal – Liverpool", sub: "Premier League · Analyse", tag: "ANALYSE", dur: "8:20", c: ["#D8232A", "#0A2A5E"], yt: "" }
 ];
 
+const hAgo = (h) => new Date(Date.now() - h * 3600e3).toISOString();
 const NEWS = [
-  { sp: "football", pn: 4, e: "🔁", t: "Mercato d'hiver : les clubs préparent leurs offres", s: "Transferts · il y a 2 h" },
-  { sp: "football", pn: 0, e: "🏆", t: "Ligue des champions : le point avant la dernière journée de poule", s: "Football · il y a 4 h" },
-  { sp: "nba", pn: 2, e: "🏀", t: "NBA Cup : les Celtics et le Thunder en tête de leur groupe", s: "NBA · il y a 6 h" },
-  { sp: "football", pn: 1, e: "🩹", t: "Infirmerie : le point sur les blessés du week-end", s: "Football · hier" }
+  { id: "n0", type: "transfer", sp: "football", pn: 4, e: "🔁", title: "Joueur Démo rejoint Marseille", sub: "Exemple de transfert fictif.", text: "Ceci est une actualité de démonstration. Tes vraies actualités s'ajoutent dans le fichier announcements.json.", date: hAgo(2), player: "Joueur Démo", from: "Club Exemple", to: "Marseille", fee: "15 M€", status: "officiel", source: "Démo", url: "" },
+  { id: "n1", type: "transfer", sp: "football", pn: 1, e: "🔁", title: "Rumeur : Joueur Test vers Arsenal", sub: "Exemple de rumeur fictive.", text: "Actualité de démonstration.", date: hAgo(5), player: "Joueur Test", from: "Équipe Exemple", to: "Arsenal", fee: "", status: "rumeur", source: "Démo", url: "" },
+  { id: "n2", type: "news", sp: "football", pn: 0, e: "🏆", title: "Ligue des champions : le point avant la dernière journée de poule", sub: "Football · actualité de démonstration", text: "Actualité de démonstration.", date: hAgo(4), source: "Démo", url: "" },
+  { id: "n3", type: "news", sp: "nba", pn: 2, e: "🏀", title: "NBA Cup : les Celtics et le Thunder en tête de leur groupe", sub: "NBA · actualité de démonstration", text: "Actualité de démonstration.", date: hAgo(6), source: "Démo", url: "" },
+  { id: "n4", type: "news", sp: "football", pn: 1, e: "🩹", title: "Infirmerie : le point sur les blessés du week-end", sub: "Football · actualité de démonstration", text: "Actualité de démonstration.", date: hAgo(26), source: "Démo", url: "" }
 ];
+const FEED = [];
 
 /* Photos libres de droits (Unsplash License) — chargées depuis images.unsplash.com.
    Si une photo ne charge pas, le dégradé de secours reste affiché. */
