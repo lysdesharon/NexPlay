@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
-const APP_VERSION = "v8";
+const APP_VERSION = "v9";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -90,14 +90,19 @@ function minuteLabel(L) {
 }
 function mapEvent(e) {
   const d = e.detail || "";
-  let icon = "•", text = e.player || "";
+  const ev = { min: e.min || 0, extra: e.extra || 0, side: e.side, kind: "other", icon: "•", player: e.player || "", assist: "", pid: e.pid || 0, note: "" };
   if (e.type === "Goal") {
-    icon = /Missed/.test(d) ? "❌" : "⚽";
-    text = (e.player || "But") + (d === "Own Goal" ? " (csc)" : d === "Penalty" ? " (pen.)" : /Missed/.test(d) ? " (pen. manqué)" : "") + (e.assist ? " — passe " + e.assist : "");
-  } else if (e.type === "Card") { icon = /Red/.test(d) ? "🟥" : "🟨"; text = e.player || "Carton"; }
-  else if (e.type === "subst") { icon = "🔄"; text = (e.player || "") + (e.assist ? " ↔ " + e.assist : ""); }
-  else if (e.type === "Var") { icon = "📺"; text = "VAR : " + d + (e.player ? " — " + e.player : ""); }
-  return [e.min || 0, e.side, icon, text.trim()];
+    ev.kind = "goal"; ev.icon = /Missed/.test(d) ? "❌" : "⚽"; ev.player = e.player || "But";
+    ev.note = d === "Own Goal" ? "But contre son camp" : d === "Penalty" ? "Penalty" : /Missed/.test(d) ? "Penalty manqué" : (e.assist ? "Passe : " + e.assist : "");
+  } else if (e.type === "Card") {
+    ev.kind = "card"; ev.icon = /Red/.test(d) ? "🟥" : "🟨"; ev.player = e.player || "Carton";
+    ev.note = /Red/.test(d) ? (/Second/i.test(d) ? "Deuxième jaune, expulsion" : "Carton rouge") : "Carton jaune";
+  } else if (e.type === "subst") {
+    ev.kind = "sub"; ev.icon = "🔄"; ev.player = e.player || ""; ev.assist = e.assist || ""; ev.note = "Remplacement";
+  } else if (e.type === "Var") {
+    ev.kind = "var"; ev.icon = "📺"; ev.player = e.player || "VAR"; ev.note = d;
+  }
+  return ev;
 }
 function needLive(list) {
   const now = Date.now();

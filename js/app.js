@@ -270,14 +270,31 @@
   }
   function go(tab) { state.tab = tab; state.q = ""; $("#searchInput").value = ""; store.set("tab", tab); render(); }
 
+  /* ---------- évènements du match (deux colonnes) ---------- */
+  const PHOTO = (id) => `https://media.api-sports.io/football/players/${encodeURIComponent(id)}.png`;
+  function normEv(e) { // anciens évènements de démo : tableaux [minute, côté, icône, nom]
+    return Array.isArray(e) ? { min: e[0], extra: 0, side: e[1], icon: e[2], kind: e[2] === "⚽" ? "goal" : e[2] === "🟨" || e[2] === "🟥" ? "card" : "other", player: e[3], assist: "", pid: 0, note: "" } : e;
+  }
+  function avatar(e) {
+    const ini = String(e.player || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const img = e.pid ? `<img src="${PHOTO(e.pid)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+    return `<div class="pav"><span>${esc(ini)}</span>${img}</div>`;
+  }
+  function evRow(e) {
+    const who = e.kind === "sub" && e.assist ? `${esc(e.player)} <i>↔</i> ${esc(e.assist)}` : esc(e.player);
+    const cell = `<div class="evc">${avatar(e)}<div class="evt"><b>${who}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</div></div>`;
+    const min = `${e.min}${e.extra ? "+" + e.extra : ""}'`;
+    return `<div class="evr ${e.side === "home" ? "h" : "a"}">${e.side === "home" ? cell : "<div></div>"}<div class="evm"><span>${e.icon}</span><em>${min}</em></div>${e.side === "home" ? "<div></div>" : cell}</div>`;
+  }
+
   /* ---------- fiche match ---------- */
   function openMatch(id, tab = "sum") {
     const m = matchById(id); if (!m) return;
     const h = team(m.home), a = team(m.away);
-    const ev = (m.events || []).slice().sort((x, y) => y[0] - x[0]);
+    const ev = (m.events || []).map(normEv).sort((x, y) => (y.min + y.extra / 100) - (x.min + x.extra / 100));
     const sumHtml = m.sport === "nba"
       ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques disponibles pendant le match."}</div>`)
-      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
+      : (ev.length ? `<div class="ev-head"><span>${esc(h.short)}</span><span></span><span>${esc(a.short)}</span></div><div class="evl">${ev.map(evRow).join("")}</div>` : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
     const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
       const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
@@ -433,7 +450,12 @@
   window.addEventListener("appinstalled", () => { $("#installBtn").hidden = true; toast("NexPlay est installée ✓"); });
   const net = () => ($("#offline").hidden = navigator.onLine);
   window.addEventListener("online", net); window.addEventListener("offline", net); net();
-  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  if ("serviceWorker" in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
 
   view.innerHTML = `<div class="skeleton" style="height:210px"></div><div class="skeleton"></div><div class="skeleton"></div>`;
   refresh(true).catch(() => render());

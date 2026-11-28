@@ -55,7 +55,8 @@ exports.handler = async (event) => {
       events: (f.events || []).map((e) => ({
         min: e.time && e.time.elapsed, extra: (e.time && e.time.extra) || 0,
         side: e.team && f.teams.home && e.team.id === f.teams.home.id ? "home" : "away",
-        type: e.type, detail: e.detail, player: e.player && e.player.name, assist: e.assist && e.assist.name
+        type: e.type, detail: e.detail, player: e.player && e.player.name, assist: e.assist && e.assist.name,
+        pid: e.player && e.player.id, aid: e.assist && e.assist.id
       }))
     }));
     return json(200, { live, remaining }, TTL);
