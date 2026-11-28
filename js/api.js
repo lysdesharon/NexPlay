@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, why: { football: "", nba: "" } };
-const APP_VERSION = "v3";
+const APP_VERSION = "v4";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -34,8 +34,10 @@ const hhmm = (utc) => new Date(utc).toLocaleTimeString("fr-FR", { hour: "2-digit
 const hashColor = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `hsl(${h} 55% 32%)`; };
 
 function regTeam(prefix, t, short) {
+  if (!t || t.id == null) throw new Error("équipe inconnue");
+  const name = t.name || "À déterminer";
   const key = prefix + t.id;
-  TEAMS[key] = { name: t.name, short: short || t.tla || t.abbr || t.name.slice(0, 3).toUpperCase(), color: hashColor(t.name), crest: t.crest || "" };
+  TEAMS[key] = { name, short: short || t.tla || t.abbr || name.slice(0, 3).toUpperCase(), color: hashColor(name), crest: t.crest || "" };
   return key;
 }
 
@@ -72,8 +74,15 @@ async function loadLive() {
   LIVE.nba = nb.status === "fulfilled" && Array.isArray(nb.value.games);
   LIVE.why.football = fb.status === "rejected" ? fb.reason.message : "";
   LIVE.why.nba = nb.status === "rejected" ? nb.reason.message : "";
-  if (LIVE.football) fb.value.matches.forEach((m) => real.push(mapFootball(m)));
-  if (LIVE.nba) nb.value.games.forEach((g) => real.push(mapNba(g)));
+  // Un match illisible (équipe à déterminer, donnée manquante) est ignoré sans bloquer les autres
+  const safe = (list, fn, sport) => {
+    let bad = 0, lastErr = "";
+    list.forEach((x) => { try { real.push(fn(x)); } catch (e) { bad++; lastErr = e.message; } });
+    if (bad && !list.length - bad) LIVE.why[sport] = "données illisibles : " + lastErr;
+  };
+  if (LIVE.football) safe(fb.value.matches, mapFootball, "football");
+  if (LIVE.nba) safe(nb.value.games, mapNba, "nba");
+  if (real.length === 0 && (LIVE.football || LIVE.nba) && !LIVE.why.football && !LIVE.why.nba) LIVE.why.football = "aucun match sur la période";
   if (!LIVE.football && !LIVE.nba) return false;
   if (LIVE.mode !== "real") { // première bascule : on retire les données fictives
     MATCHES.length = 0;

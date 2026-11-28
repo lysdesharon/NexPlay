@@ -314,7 +314,7 @@
   const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute])) + LIVE.mode + announce.ticker.join("|");
   async function refresh(first) {
     let before = sig();
-    try { await loadLive(); } catch { /* repli sur les dernières données */ }
+    try { await loadLive(); } catch (e) { LIVE.why.football = "erreur : " + e.message; }
     if (first) { announce = await loadAnnouncements(); applyAnnouncements(); before = ""; }
     buildTicker();
     if (sig() !== before) {
