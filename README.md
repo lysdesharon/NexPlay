@@ -18,15 +18,31 @@ classements, résumés vidéo, équipes favorites. Thème sombre, installable, f
 - `sw.js` + `manifest.webmanifest` — PWA et hors ligne
 - `netlify.toml` — configuration Netlify
 
-## Brancher de vraies données
-Utiliser une API sportive sous licence (ex. Sportradar, API-Football), appelée depuis une fonction
-Netlify (la clé reste côté serveur), puis remplacer `MATCHES`/`STANDINGS` dans `js/data.js` par un `fetch`.
+## Passer aux vraies données (2 clés gratuites)
+Les clés restent côté serveur (fonctions Netlify dans `netlify/functions/`). Sans clé, l'app reste en mode démo.
+
+1. **Football** — créer un compte gratuit sur football-data.org, copier le jeton (token).
+   Offre gratuite : 12 compétitions (Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, Ligue des champions…),
+   10 appels/minute, **scores différés** (pas de temps réel). Les écussons des équipes viennent de cette API.
+2. **NBA** — créer un compte gratuit sur balldontlie.io, copier la clé.
+   Offre gratuite : matchs et scores, 5 appels/minute. Pas de classement ni de logos.
+3. Sur Netlify : Site configuration → Environment variables → ajouter
+   `FOOTBALL_DATA_TOKEN` et `BALLDONTLIE_KEY`, puis Deploys → Trigger deploy.
+
+Le bandeau vert « Données réelles » apparaît sur l'accueil quand ça marche.
+
+## Bandeau d'annonces, actualités, vidéos
+Tout se modifie dans `announcements.json` (éditable depuis GitHub sur téléphone) :
+- `ticker` : phrases qui défilent dans le bandeau (les matchs en direct s'y ajoutent automatiquement)
+- `news` : `{ "title": "...", "sub": "...", "emoji": "📰", "sport": "football" }`
+- `videos` : `{ "title": "...", "sub": "...", "tag": "RÉSUMÉ", "dur": "4:12", "yt": "IDENTIFIANT_YOUTUBE", "sport": "nba" }`
+
+## Logos et photos
+Les écussons football sont fournis par l'API football-data.org (affichés tels quels, pas copiés dans le dépôt).
+Les logos et photos de joueurs restent protégés (marques, droit à l'image) : ils ne sont pas « libres de droit »
+par défaut. Pour des photos de joueurs, il faut une API qui les fournit avec licence (offres payantes) ou
+l'autorisation des clubs. À vérifier avant toute monétisation de NexPlay.
 
 ## Vidéos
 Dans `js/data.js`, renseigner `yt` avec l'identifiant d'une vidéo YouTube d'une chaîne officielle
 (ligue ou club, intégration autorisée). Sans identifiant, la carte affiche « Bientôt disponible ».
-
-## Photos
-Les photos viennent d'Unsplash (licence Unsplash, usage libre) et sont chargées depuis images.unsplash.com ;
-les crédits des photographes sont affichés en bas de l'accueil. Ce ne sont pas des photos de vrais matchs
-de ces équipes : les photos d'agences (AFP, Getty…) sont sous licence payante.

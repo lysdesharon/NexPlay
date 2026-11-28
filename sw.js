@@ -1,7 +1,7 @@
 /* NexPlay — service worker : l'app marche hors ligne */
-const VERSION = "nexplay-v2";
+const VERSION = "nexplay-v3";
 const SHELL = [
-  "./", "./index.html", "./css/style.css", "./js/data.js", "./js/app.js",
+  "./", "./index.html", "./css/style.css", "./js/data.js", "./js/api.js", "./js/app.js",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png"
 ];
 
@@ -22,7 +22,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
 
   // Polices Google et photos Unsplash : mise en cache à la volée
-  if (url.hostname.includes("fonts.googleapis.com") || url.hostname.includes("fonts.gstatic.com") || url.hostname === "images.unsplash.com") {
+  if (url.hostname.includes("fonts.googleapis.com") || url.hostname.includes("fonts.gstatic.com") || url.hostname === "images.unsplash.com" || url.hostname === "crests.football-data.org" || url.hostname === "upload.wikimedia.org") {
     e.respondWith(caches.open(VERSION).then(async (c) => {
       const hit = await c.match(req);
       const net = fetch(req).then((r) => { c.put(req, r.clone()); return r; }).catch(() => hit);
@@ -31,6 +31,13 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin !== location.origin) return; // vidéos, API externes : réseau direct
+
+  // Données en direct : réseau d'abord, dernier résultat connu en secours (hors ligne)
+  if (url.pathname.startsWith("/.netlify/") || url.pathname.endsWith("announcements.json")) {
+    e.respondWith(fetch(req).then((r) => { if (r.ok) caches.open(VERSION).then((c) => c.put(req, r.clone())); return r; })
+      .catch(() => caches.match(req).then((hit) => hit || new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } }))));
+    return;
+  }
 
   // Pages : réseau d'abord, cache en secours
   if (req.mode === "navigate") {

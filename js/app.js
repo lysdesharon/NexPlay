@@ -24,7 +24,8 @@
   const team = (k) => TEAMS[k];
   const badge = (k, cls = "") => {
     const t = team(k);
-    return `<div class="badge ${cls}" style="background:${t.color}">${esc(t.short.slice(0, 3))}</div>`;
+    const img = t.crest ? `<img src="${esc(t.crest)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+    return `<div class="badge ${cls}${t.crest ? " crest" : ""}" style="background:${t.color}"><span>${esc(t.short.slice(0, 3))}</span>${img}</div>`;
   };
   const dayDate = (d) => { const x = new Date(); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() + d); return x; };
   const dayLabel = (d) => d === 0 ? "Aujourd'hui" : d === 1 ? "Demain" : d === -1 ? "Hier"
@@ -46,7 +47,7 @@
     `background-image:linear-gradient(180deg,rgba(6,17,31,${top}),rgba(6,17,31,${bot})),url('${photoUrl(photoFor(sport, n), w)}');background-size:cover;background-position:center`;
   const sortM = (a, b) => (isLive(b) - isLive(a)) || a.t.localeCompare(b.t);
   const byDay = (d) => MATCHES.filter((m) => m.d === d && (state.sport === "all" || m.sport === state.sport)).sort(sortM);
-  const matchById = (id) => MATCHES.find((m) => m.id === Number(id));
+  const matchById = (id) => MATCHES.find((m) => String(m.id) === String(id));
 
   /* ---------- cartes ---------- */
   function mcard(m) {
@@ -79,10 +80,14 @@
   /* ---------- vues ---------- */
   function heroList() {
     const live = MATCHES.filter(isLive);
-    return live.length ? live : MATCHES.filter((m) => m.d === 0).slice(0, 3);
+    if (live.length) return live;
+    const today = MATCHES.filter((m) => m.d === 0);
+    if (today.length) return today.slice(0, 3);
+    return MATCHES.slice().sort((x, y) => Math.abs(x.d) - Math.abs(y.d)).slice(0, 3);
   }
   function heroHtml() {
     const hero = heroList();
+    if (!hero.length) return "";
     const h = hero[state.heroIdx % hero.length];
     const ht = team(h.home), at = team(h.away);
     return `<div class="hero" data-match="${h.id}" style="${bg(h.sport, h.id + state.heroIdx, 900, 0.25, 0.9)}">
@@ -98,18 +103,33 @@
       <div class="dots">${hero.map((_, i) => `<i class="${i === state.heroIdx % hero.length ? "on" : ""}"></i>`).join("")}</div>`;
   }
 
+  const modeBanner = () => LIVE.mode === "real"
+    ? `<span class="demo ok">● Données réelles — football${LIVE.nba ? " + NBA" : ""} · scores différés</span>`
+    : `<span class="demo">● Mode démo — données fictives</span>`;
+  const pickerKeys = () => {
+    const s = new Set(); MATCHES.forEach((m) => { s.add(m.home); s.add(m.away); });
+    state.favs.forEach((k) => s.add(k));
+    return [...s].filter((k) => TEAMS[k]).sort((x, y) => TEAMS[x].name.localeCompare(TEAMS[y].name, "fr"));
+  };
+  const pending = new Set();
+  function ensureStand(label) {
+    if (LIVE.mode !== "real" || STANDINGS[label] || pending.has(label)) return;
+    pending.add(label);
+    loadStandings(label).catch(() => { STANDINGS[label] = []; }).finally(() => { pending.delete(label); if (state.tab === "standings" && !state.q) render(true); });
+  }
+
   const views = {
     home() {
       const live = MATCHES.filter(isLive);
       const upcoming = MATCHES.filter((m) => m.status === "ns" && m.d <= 1).sort((a, b) => a.d - b.d || a.t.localeCompare(b.t));
       const results = MATCHES.filter((m) => m.status === "ft").slice(0, 6);
-      return `<span class="demo">● Mode démo — données fictives</span><div id="heroBox">${heroHtml()}</div>
+      return `${modeBanner()}<div id="heroBox">${heroHtml()}</div>
       ${live.length ? `<div class="sec"><div class="sec-h"><h2>En direct</h2><button data-go="scores">Tout voir</button></div><div class="row">${live.map(mcard).join("")}</div></div>` : ""}
       <div class="sec"><div class="sec-h"><h2>À venir</h2><button data-go="scores">Calendrier</button></div><div class="row">${upcoming.map(mcard).join("")}</div></div>
-      <div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>
+      ${VIDEOS.length ? `<div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>` : ""}
       <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
-      <div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>
-      <p class="note">NexPlay — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
+      ${NEWS.length ? `<div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>` : ""}
+      <p class="note">${LIVE.mode === "real" ? "Football : données football-data.org (scores différés) · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
     },
 
     scores() {
@@ -121,14 +141,19 @@
     },
 
     videos() {
+      if (!VIDEOS.length) return `<div class="empty"><b>Les vidéos arrivent bientôt</b>Les résumés officiels apparaîtront ici.</div>`;
       return `<div class="sec" style="margin-top:8px"><div class="sec-h"><h2>Vidéos</h2></div><div class="vgrid">${VIDEOS.map((v) => vid(v)).join("")}</div></div>
       <p class="note">Les vidéos proviendront des chaînes officielles des ligues et des clubs (lecture intégrée autorisée).</p>`;
     },
 
     standings() {
-      const comps = Object.keys(STANDINGS);
+      const comps = LIVE.mode === "real" ? STAND_CODES.map((c) => COMPS[c]) : Object.keys(STANDINGS);
+      if (!comps.includes(state.comp)) state.comp = comps[0];
       const rows = STANDINGS[state.comp];
       const nba = state.comp === "NBA";
+      const chipsHtml = `<div class="chips" style="margin-top:6px">${comps.map((c) => `<button class="chip ${state.comp === c ? "on" : ""}" data-comp="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+      if (!rows) { ensureStand(state.comp); return chipsHtml + `<div class="skeleton"></div><div class="skeleton"></div>`; }
+      if (!rows.length) return chipsHtml + `<div class="empty"><b>Classement indisponible</b>Réessaie dans une minute.</div>`;
       const head = nba
         ? `<div class="trow h nba"><span>#</span><span>Équipe</span><span>V</span><span>D</span><span>%</span><span></span></div>`
         : `<div class="trow h"><span>#</span><span>Équipe</span><span>J</span><span>V</span><span>N</span><span>D</span><span>Pts</span></div>`;
@@ -139,16 +164,16 @@
         const [, j, v, n, d, p] = r;
         return `<div class="trow">${pos}${t}<span>${j}</span><span>${v}</span><span>${n}</span><span>${d}</span><span class="p">${p}</span></div>`;
       }).join("");
-      return `<div class="chips" style="margin-top:6px">${comps.map((c) => `<button class="chip ${state.comp === c ? "on" : ""}" data-comp="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      return `${chipsHtml}
       <div class="table">${head}${body}</div>
-      <p class="note">Classements de démonstration.</p>`;
+      <p class="note">${LIVE.mode === "real" ? "Classements : football-data.org." : "Classements de démonstration."}</p>`;
     },
 
     favs() {
       const ids = [...state.favs];
       const list = MATCHES.filter((m) => state.favs.has(m.home) || state.favs.has(m.away)).sort((a, b) => a.d - b.d || sortM(a, b));
       const picker = `<div class="sec"><div class="sec-h"><h2>${ids.length ? "Mes équipes" : "Choisis tes équipes"}</h2></div>
-        <div class="chips" style="flex-wrap:wrap;overflow:visible">${Object.keys(TEAMS).map((k) => `<button class="chip ${state.favs.has(k) ? "on" : ""}" data-fav="${k}">${esc(TEAMS[k].name)}</button>`).join("")}</div></div>`;
+        <div class="chips" style="flex-wrap:wrap;overflow:visible">${pickerKeys().map((k) => `<button class="chip ${state.favs.has(k) ? "on" : ""}" data-fav="${k}">${esc(TEAMS[k].name)}</button>`).join("")}</div></div>`;
       const body = ids.length ? (list.length ? `<div class="sec"><div class="sec-h"><h2>Leurs matchs</h2></div>${grouped(list)}</div>` : `<div class="empty"><b>Pas de match prévu</b>Tes équipes ne jouent pas dans la période affichée.</div>`) : "";
       return picker + body;
     },
@@ -177,12 +202,12 @@
     const h = team(m.home), a = team(m.away);
     const ev = (m.events || []).slice().sort((x, y) => y[0] - x[0]);
     const sumHtml = m.sport === "nba"
-      ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">Statistiques disponibles pendant le match.</div>`)
-      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : "Aucun évènement marquant."}</div>`);
+      ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques disponibles pendant le match."}</div>`)
+      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? "Détails du match indisponibles avec l'offre gratuite." : "Aucun évènement marquant."}</div>`);
     const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
       const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
-    }).join("") : `<div class="empty">Statistiques indisponibles avant le coup d'envoi.</div>`;
+    }).join("") : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques indisponibles avant le coup d'envoi."}</div>`;
     $("#sheetBody").innerHTML = `
       <div class="md-head" style="${bg(m.sport, m.id, 800, 0.3, 0.92)}"><div class="md-comp">${esc(m.comp)} · ${esc(dayLabel(m.d))}</div>
         <div class="md-score">
@@ -245,8 +270,15 @@
   });
   $("#searchInput").addEventListener("input", (e) => { state.q = e.target.value; render(); });
 
-  /* ---------- simulation du direct (mode démo) ---------- */
-  function tick() {
+  /* ---------- direct ---------- */
+  function updateDom() {
+    $$("[data-k]").forEach((el) => {
+      const [id, f] = el.dataset.k.split(":"); const m = matchById(id); if (!m) return;
+      el.textContent = f === "min" ? (typeof m.minute === "number" ? m.minute + "'" : m.minute) : m[f];
+    });
+  }
+  function tick() { // simulation : mode démo uniquement
+    if (LIVE.mode !== "demo") return;
     MATCHES.filter(isLive).forEach((m) => {
       if (m.sport === "football") {
         m.minute = Math.min(90, m.minute + 1);
@@ -256,12 +288,41 @@
         m.hs += Math.floor(Math.random() * 4); m.as += Math.floor(Math.random() * 4);
       }
     });
-    $$("[data-k]").forEach((el) => {
-      const [id, f] = el.dataset.k.split(":"); const m = matchById(id); if (!m) return;
-      el.textContent = f === "min" ? (typeof m.minute === "number" ? m.minute + "'" : m.minute) : m[f];
-    });
+    updateDom(); buildTicker();
   }
   setInterval(tick, 12000);
+
+  /* ---------- bandeau d'annonces ---------- */
+  let announce = { ticker: [], news: [], videos: [] };
+  function buildTicker() {
+    const items = [...announce.ticker.map((t) => "📣 " + t)];
+    MATCHES.filter(isLive).forEach((m) => items.push(`🔴 ${team(m.home).short} ${m.hs}-${m.as} ${team(m.away).short} · ${typeof m.minute === "number" ? m.minute + "'" : m.minute}`));
+    const box = $("#ticker"), track = $("#tickerTrack");
+    if (!items.length) { box.hidden = true; return; }
+    const html = items.map((t) => `<span>${esc(t)}</span>`).join("");
+    if (track.dataset.sig !== html) { track.innerHTML = html + html; track.dataset.sig = html; }
+    box.hidden = false;
+  }
+  function applyAnnouncements() {
+    if (LIVE.mode !== "real") return;
+    NEWS.length = 0; VIDEOS.length = 0;
+    announce.news.forEach((n, i) => NEWS.push({ sp: n.sport === "nba" ? "nba" : "football", pn: i, e: n.emoji || "📰", t: n.title || "", s: n.sub || "" }));
+    announce.videos.forEach((v, i) => VIDEOS.push({ id: "a" + i, sp: v.sport === "nba" ? "nba" : "football", pn: i, title: v.title || "", sub: v.sub || "", tag: v.tag || "VIDÉO", dur: v.dur || "", c: ["#0A2A5E", "#1677FF"], yt: v.yt || "" }));
+  }
+
+  /* ---------- chargement des vraies données ---------- */
+  const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute])) + LIVE.mode + announce.ticker.join("|");
+  async function refresh(first) {
+    let before = sig();
+    try { await loadLive(); } catch { /* repli sur les dernières données */ }
+    if (first) { announce = await loadAnnouncements(); applyAnnouncements(); before = ""; }
+    buildTicker();
+    if (sig() !== before) {
+      if ($("#sheet").hidden) render(!first); else updateDom();
+    }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && LIVE.mode === "real") refresh(false); });
+  setInterval(() => { if (!document.hidden && LIVE.mode === "real") refresh(false); }, 60000);
   setInterval(() => {
     const box = $("#heroBox");
     if (box && state.tab === "home" && !state.q && $("#sheet").hidden) { state.heroIdx++; box.innerHTML = heroHtml(); }
@@ -278,5 +339,6 @@
   window.addEventListener("online", net); window.addEventListener("offline", net); net();
   if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
-  render();
+  view.innerHTML = `<div class="skeleton" style="height:210px"></div><div class="skeleton"></div><div class="skeleton"></div>`;
+  refresh(true).catch(() => render());
 })();

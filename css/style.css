@@ -189,3 +189,19 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 .news .img span{position:absolute;right:6px;bottom:4px;font-size:20px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .md-head{margin:34px -16px 0;border-radius:0;padding:26px 16px 16px;background-color:var(--card)}
 .vthumb{background-size:cover;background-position:center}
+
+/* Écussons réels */
+.badge{position:relative;overflow:hidden}
+.badge.crest{background:#fff!important;border-color:rgba(255,255,255,.25)}
+.badge.crest span{opacity:0}
+.badge.crest img{position:absolute;inset:12%;width:76%;height:76%;object-fit:contain}
+.badge.sm.crest img{inset:10%;width:80%;height:80%}
+.demo.ok{background:rgba(46,212,122,.12);color:var(--ok)}
+
+/* Bandeau d'annonces */
+.ticker{overflow:hidden;margin:0 16px 4px;border-radius:12px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--mut)}
+.ticker[hidden]{display:none}
+.ticker-track{display:inline-flex;gap:34px;padding:9px 0;animation:tick 38s linear infinite;will-change:transform}
+.ticker-track span{padding-right:0}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.ticker{overflow-x:auto}}

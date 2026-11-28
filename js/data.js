@@ -106,4 +106,8 @@ const PHOTOS = {
   ]
 };
 const photoUrl = (p, w = 800) => `https://images.unsplash.com/photo-${p[0]}?auto=format&fit=crop&q=70&w=${w}`;
-const photoFor = (sport, n = 0) => { const a = PHOTOS[sport === "nba" ? "nba" : "football"]; return a[Math.abs(n) % a.length]; };
+const photoFor = (sport, n = 0) => {
+  const a = PHOTOS[sport === "nba" ? "nba" : "football"];
+  const k = typeof n === "number" ? n : [...String(n)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7);
+  return a[Math.abs(k) % a.length];
+};
