@@ -1,8 +1,8 @@
 /* NexPlay — données réelles via les fonctions Netlify (clés API côté serveur).
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
-const LIVE = { mode: "demo", football: false, nba: false, why: { football: "", nba: "" } };
-const APP_VERSION = "v6";
+const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
+const APP_VERSION = "v7";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -48,7 +48,7 @@ function mapFootball(m) {
   const done = m.status === "FINISHED" || m.status === "AWARDED";
   const status = live ? "live" : done ? "ft" : "ns";
   return {
-    id: "fd" + m.id, real: true, sport: "football", comp: compLabel(m.code, m.comp),
+    id: "fd" + m.id, real: true, sport: "football", comp: compLabel(m.code, m.comp), utc: m.utc,
     d: dayOffset(m.utc), t: hhmm(m.utc), status,
     minute: m.status === "PAUSED" ? "Mi-temps" : "En cours",
     home, away, hs: status === "ns" ? null : m.hs, as: status === "ns" ? null : m.as
@@ -61,6 +61,88 @@ function mapNba(g) {
     status: g.state, minute: g.label || "En cours", home, away,
     hs: g.state === "ns" ? null : g.hs, as: g.state === "ns" ? null : g.as
   };
+}
+
+
+/* ---------- Direct : minute, évènements, stats (API-Football) ---------- */
+const statsCache = {};
+const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ")
+  .replace(/\b(fc|cf|afc|sc|ac|as|ssc|us|rc|cd|ud|club|de|the|calcio|sv|vfb|vfl|fsv)\b/g, " ").replace(/\s+/g, " ").trim();
+const sameTeam = (x, y) => {
+  x = norm(x); y = norm(y);
+  if (!x || !y) return false;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  const tx = x.split(" ").filter((t) => t.length >= 4), ty = y.split(" ").filter((t) => t.length >= 4);
+  return tx.some((t) => ty.includes(t));
+};
+const AF_LIVE = new Set(["1H", "HT", "2H", "ET", "BT", "P", "SUSP", "INT", "LIVE"]);
+const AF_DONE = new Set(["FT", "AET", "PEN"]);
+function minuteLabel(L) {
+  switch (L.status) {
+    case "HT": return "Mi-temps";
+    case "BT": return "Pause";
+    case "P": return "Tirs au but";
+    case "SUSP": return "Suspendu";
+    case "INT": return "Interrompu";
+    default: return L.elapsed != null ? `${L.elapsed}${L.extra ? "+" + L.extra : ""}'` : "En cours";
+  }
+}
+function mapEvent(e) {
+  const d = e.detail || "";
+  let icon = "•", text = e.player || "";
+  if (e.type === "Goal") {
+    icon = /Missed/.test(d) ? "❌" : "⚽";
+    text = (e.player || "But") + (d === "Own Goal" ? " (csc)" : d === "Penalty" ? " (pen.)" : /Missed/.test(d) ? " (pen. manqué)" : "") + (e.assist ? " — passe " + e.assist : "");
+  } else if (e.type === "Card") { icon = /Red/.test(d) ? "🟥" : "🟨"; text = e.player || "Carton"; }
+  else if (e.type === "subst") { icon = "🔄"; text = (e.player || "") + (e.assist ? " ↔ " + e.assist : ""); }
+  else if (e.type === "Var") { icon = "📺"; text = "VAR : " + d + (e.player ? " — " + e.player : ""); }
+  return [e.min || 0, e.side, icon, text.trim()];
+}
+function needLive(list) {
+  const now = Date.now();
+  return list.some((m) => m.sport === "football" && m.utc && now - new Date(m.utc) > -10 * 60e3 && now - new Date(m.utc) < 3.2 * 3600e3);
+}
+function mergeLive(real, live) {
+  live.forEach((L) => {
+    if (!L || !L.h || !L.a) return;
+    const isLive = AF_LIVE.has(L.status), isDone = AF_DONE.has(L.status);
+    if (!isLive && !isDone) return;
+    const status = isLive ? "live" : "ft";
+    const evs = (L.events || []).map(mapEvent);
+    let m = real.find((x) => x.sport === "football" && !x.afId && x.utc && Math.abs(new Date(x.utc) - new Date(L.utc)) < 4 * 3600e3
+      && sameTeam(TEAMS[x.home].name, L.h.name) && sameTeam(TEAMS[x.away].name, L.a.name));
+    if (!m) { // match absent de football-data : on l'ajoute tel quel
+      m = {
+        id: "af" + L.id, real: true, sport: "football", comp: L.league || "Football", utc: L.utc, d: dayOffset(L.utc), t: hhmm(L.utc),
+        home: regTeam("af", L.h), away: regTeam("af", L.a)
+      };
+      real.push(m);
+    }
+    m.status = status; m.minute = status === "live" ? minuteLabel(L) : m.minute;
+    if (L.hs != null) m.hs = L.hs;
+    if (L.as != null) m.as = L.as;
+    m.events = evs; m.afId = L.id; m.afHome = L.h.id; m.liveOk = true;
+    if (statsCache[L.id]) m.stats = statsCache[L.id].stats;
+  });
+}
+const AF_STAT = { "Ball Possession": ["Possession", "%"], "Total Shots": ["Tirs"], "Shots on Goal": ["Tirs cadrés"], "Corner Kicks": ["Corners"],
+  "Fouls": ["Fautes"], "Offsides": ["Hors-jeu"], "Yellow Cards": ["Cartons jaunes"], "Red Cards": ["Cartons rouges"] };
+async function loadMatchStats(m) {
+  if (!m.afId) return false;
+  const c = statsCache[m.afId];
+  if (c && Date.now() - c.t < 60000) { m.stats = c.stats; return false; }
+  const d = await getJSON(`/.netlify/functions/live?type=stats&id=${m.afId}`);
+  const H = (d.teams || []).find((t) => t.team === m.afHome), A = (d.teams || []).find((t) => t.team !== m.afHome);
+  if (!H || !A) return false;
+  const num = (v) => (v == null ? 0 : parseInt(String(v), 10) || 0);
+  const stats = [];
+  Object.entries(AF_STAT).forEach(([k, [label, unit]]) => {
+    const hv = H.stats.find((s) => s.type === k), av = A.stats.find((s) => s.type === k);
+    if (hv || av) stats.push([label, num(hv && hv.value), num(av && av.value), unit || ""]);
+  });
+  statsCache[m.afId] = { t: Date.now(), stats };
+  m.stats = stats;
+  return true;
 }
 
 async function loadLive() {
@@ -82,6 +164,15 @@ async function loadLive() {
   };
   if (LIVE.football) safe(fb.value.matches, mapFootball, "football");
   if (LIVE.nba) safe(nb.value.games, mapNba, "nba");
+  // Direct (minute, évènements) : seulement quand un match est en cours ou sur le point de commencer
+  LIVE.live = false; LIVE.liveTried = false; LIVE.why.live = "";
+  if (LIVE.football && needLive(real)) {
+    LIVE.liveTried = true;
+    try {
+      const L = await getJSON("/.netlify/functions/live");
+      if (Array.isArray(L.live)) { mergeLive(real, L.live); LIVE.live = true; }
+    } catch (e) { LIVE.why.live = e.message; }
+  }
   if (real.length === 0 && (LIVE.football || LIVE.nba) && !LIVE.why.football && !LIVE.why.nba) LIVE.why.football = "aucun match sur la période";
   if (!LIVE.football && !LIVE.nba) return false;
   if (LIVE.mode !== "real") { // première bascule : on retire les données fictives

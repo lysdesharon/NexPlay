@@ -104,7 +104,7 @@
   }
 
   const modeBanner = () => LIVE.mode === "real"
-    ? `<span class="demo ok">● Données réelles — football${LIVE.nba ? " + NBA" : ""} · scores différés</span>`
+    ? `<span class="demo ok">● Données réelles — football${LIVE.nba ? " + NBA" : ""}${LIVE.live ? " · direct (minute et évènements)" : " · scores différés"}</span>${LIVE.liveTried && !LIVE.live ? `<span class="demo">Direct indisponible : ${esc(LIVE.why.live || "…")}</span>` : ""}`
     : `<span class="demo">● Mode démo — données fictives · football : ${esc(LIVE.why.football || "…")} · NBA : ${esc(LIVE.why.nba || "…")}</span>`;
   const pickerKeys = () => {
     const s = new Set(); MATCHES.forEach((m) => { s.add(m.home); s.add(m.away); });
@@ -129,7 +129,7 @@
       ${VIDEOS.length ? `<div class="sec"><div class="sec-h"><h2>Résumés &amp; vidéos</h2><button data-go="videos">Tout voir</button></div><div class="row">${VIDEOS.map((v) => vid(v)).join("")}</div></div>` : ""}
       <div class="sec"><div class="sec-h"><h2>Derniers résultats</h2></div><div class="row">${results.map(mcard).join("")}</div></div>
       ${NEWS.length ? `<div class="sec"><div class="sec-h"><h2>Actualités</h2></div><div class="pad">${NEWS.map((n) => `<div class="news"><div class="img" style="${bg(n.sp, n.pn, 300, 0.05, 0.5)}"><span>${n.e}</span></div><div><h3>${esc(n.t)}</h3><p>${esc(n.s)}</p></div></div>`).join("")}</div></div>` : ""}
-      <p class="note">${LIVE.mode === "real" ? "Football : données football-data.org (scores différés) · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay ${APP_VERSION} — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
+      <p class="note">${LIVE.mode === "real" ? "Football : football-data.org" + (LIVE.live ? " et API-Football (direct)" : " (scores différés)") + " · " + (LIVE.nba ? "NBA : balldontlie · " : "") : ""}NexPlay ${APP_VERSION} — Every Game. Every Moment.<br>Photos : Unsplash — ${[...new Set([...PHOTOS.football, ...PHOTOS.nba].map((p) => p[1]))].join(", ")}</p>`;
     },
 
     scores() {
@@ -203,11 +203,11 @@
     const ev = (m.events || []).slice().sort((x, y) => y[0] - x[0]);
     const sumHtml = m.sport === "nba"
       ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques disponibles pendant le match."}</div>`)
-      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? "Détails du match indisponibles avec l'offre gratuite." : "Aucun évènement marquant."}</div>`);
+      : (ev.length ? ev.map((e) => `<div class="ev"><span class="mn">${e[0]}'</span><span>${e[2]}</span><span>${esc(e[3])} <small style="color:var(--mut)">· ${esc(e[1] === "home" ? h.short : a.short)}</small></span></div>`).join("") : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
     const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
       const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
-    }).join("") : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques indisponibles avant le coup d'envoi."}</div>`;
+    }).join("") : `<div class="empty">${m.real ? (m.afId ? "Statistiques en cours de chargement…" : "Statistiques indisponibles pour ce match.") : "Statistiques indisponibles avant le coup d'envoi."}</div>`;
     $("#sheetBody").innerHTML = `
       <div class="md-head" style="${bg(m.sport, m.id, 800, 0.3, 0.92)}"><div class="md-comp">${esc(m.comp)} · ${esc(dayLabel(m.d))}</div>
         <div class="md-score">
@@ -222,6 +222,11 @@
         <button class="chip ${state.favs.has(m.away) ? "on" : ""}" data-fav="${m.away}" data-sheetfav="${m.id}">♥ Suivre ${esc(a.short)}</button>
       </div>`;
     $("#sheet").hidden = false; $("#sheet").dataset.open = m.id; document.body.style.overflow = "hidden";
+    if (m.afId && !m.stats) {
+      loadMatchStats(m).then((ok) => {
+        if (ok && !$("#sheet").hidden && String($("#sheet").dataset.open) === String(m.id)) openMatch(m.id, $(".tabs2 .on")?.dataset.mtab || "sum");
+      }).catch(() => {});
+    }
   }
   function openVideo(id) {
     const v = VIDEOS.find((x) => x.id === id); if (!v) return;
@@ -311,14 +316,17 @@
   }
 
   /* ---------- chargement des vraies données ---------- */
-  const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute])) + LIVE.mode + announce.ticker.join("|");
+  const sig = () => JSON.stringify(MATCHES.map((m) => [m.id, m.status, m.hs, m.as, m.minute, m.events ? m.events.length : 0, m.stats ? m.stats.length : 0])) + LIVE.mode + announce.ticker.join("|");
   async function refresh(first) {
     let before = sig();
     try { await loadLive(); } catch (e) { LIVE.why.football = "erreur : " + e.message; }
     if (first) { announce = await loadAnnouncements(); applyAnnouncements(); before = ""; }
     buildTicker();
+    const openId = $("#sheet").dataset.open;
+    if (openId) { const om = matchById(openId); if (om && om.afId) { try { await loadMatchStats(om); } catch { /* stats facultatives */ } } }
     if (sig() !== before) {
-      if ($("#sheet").hidden) render(!first); else updateDom();
+      if ($("#sheet").hidden) render(!first);
+      else { updateDom(); if (openId) openMatch(openId, $(".tabs2 .on")?.dataset.mtab || "sum"); }
     }
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && LIVE.mode === "real") refresh(false); });

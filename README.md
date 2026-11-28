@@ -31,6 +31,13 @@ Les clés restent côté serveur (fonctions Netlify dans `netlify/functions/`). 
 
 Le bandeau vert « Données réelles » apparaît sur l'accueil quand ça marche.
 
+## Direct (minute, buts, cartons, stats)
+Troisième clé : API-Football (api-football.com), variable Netlify `API_FOOTBALL_KEY`.
+- La fonction `live.js` ne s'appelle que quand un match a lieu (de 10 min avant le coup d'envoi à 3 h après).
+- Un seul appel est partagé entre tous les visiteurs (cache). Offre gratuite = 100 appels/jour.
+- Réglage : `LIVE_TTL_SECONDS` (défaut 120). Avec un plan payant, on peut descendre à 15–30 secondes.
+- Compétitions suivies : modifiables avec `FOOTBALL_LEAGUES` (identifiants API-Football séparés par des tirets).
+
 ## Bandeau d'annonces, actualités, vidéos
 Tout se modifie dans `announcements.json` (éditable depuis GitHub sur téléphone) :
 - `ticker` : phrases qui défilent dans le bandeau (les matchs en direct s'y ajoutent automatiquement)
