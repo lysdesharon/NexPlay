@@ -85,3 +85,7 @@ Dans `js/data.js`, renseigner `yt` avec l'identifiant d'une vidéo YouTube d'une
 2. Build command : (vide) · Build output directory : `/` (la racine).
 3. Settings → Variables and secrets : ajouter `FOOTBALL_DATA_TOKEN`, `BALLDONTLIE_KEY`, `API_FOOTBALL_KEY` (et `NEWS_FEEDS` si utilisé), puis Deployments → Retry deployment.
 Le même code fonctionne aussi sur Netlify (redirection `/api/*` dans `netlify.toml`).
+
+### Si Cloudflare crée un « Worker » (et non un projet Pages)
+Le fichier `wrangler.jsonc` est prévu pour ça : `cf/worker.js` sert `/api/*` et le reste est statique.
+Build command : vide · Deploy command : `npx wrangler deploy`. Les variables se mettent ensuite dans Settings → Variables and secrets.

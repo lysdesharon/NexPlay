@@ -1,0 +1,11 @@
+netlify
+netlify.toml
+functions
+cf
+wrangler.jsonc
+.assetsignore
+README.md
+.gitignore
+.dev.vars
+.wrangler
+node_modules
