@@ -38,6 +38,19 @@ async function get(path, ttl) {
 
 const tm = (t) => ({ id: t.id, name: t.name, logo: t.logo || "" });
 
+const fx = (f) => ({
+  id: f.fixture.id, utc: f.fixture.date, status: f.fixture.status.short,
+  elapsed: f.fixture.status.elapsed, extra: f.fixture.status.extra || 0,
+  league: f.league && f.league.name, leagueId: f.league && f.league.id,
+  h: tm(f.teams.home), a: tm(f.teams.away), hs: f.goals.home, as: f.goals.away,
+  events: (f.events || []).map((e) => ({
+    min: e.time && e.time.elapsed, extra: (e.time && e.time.extra) || 0,
+    side: e.team && f.teams.home && e.team.id === f.teams.home.id ? "home" : "away",
+    type: e.type, detail: e.detail, player: e.player && e.player.name, assist: e.assist && e.assist.name,
+    pid: e.player && e.player.id, aid: e.assist && e.assist.id
+  }))
+});
+
 exports.handler = async (event) => {
   const LEAGUES = leagues(), TTL = ttl();
   if (!process.env.API_FOOTBALL_KEY) return json(503, { error: "no_key" });
@@ -49,19 +62,20 @@ exports.handler = async (event) => {
       const teams = (d.response || []).map((t) => ({ team: t.team && t.team.id, stats: (t.statistics || []).map((s) => ({ type: s.type, value: s.value })) }));
       return json(200, { teams, remaining }, TTL);
     }
+    if (q.type === "day") { // matchs terminés d'un jour (liste, mise en cache 1 h pour tous les visiteurs)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(q.date || "")) return json(400, { error: "bad_date" });
+      const ids = new Set(LEAGUES.split("-").map(Number));
+      const d = await get(`/fixtures?date=${q.date}`, 3600);
+      const live = (d.response || []).filter((f) => f.league && ids.has(f.league.id)).map(fx);
+      return json(200, { live, remaining }, 600);
+    }
+    if (q.type === "fixture") { // détail d'un match (évènements), immuable une fois terminé : cache 6 h
+      if (!/^\d{1,12}$/.test(q.id || "")) return json(400, { error: "bad_id" });
+      const d = await get(`/fixtures?id=${q.id}`, 21600);
+      return json(200, { live: (d.response || []).map(fx), remaining }, 600);
+    }
     const d = await get(`/fixtures?live=${LEAGUES}`, TTL);
-    const live = (d.response || []).map((f) => ({
-      id: f.fixture.id, utc: f.fixture.date, status: f.fixture.status.short,
-      elapsed: f.fixture.status.elapsed, extra: f.fixture.status.extra || 0,
-      league: f.league && f.league.name, leagueId: f.league && f.league.id,
-      h: tm(f.teams.home), a: tm(f.teams.away), hs: f.goals.home, as: f.goals.away,
-      events: (f.events || []).map((e) => ({
-        min: e.time && e.time.elapsed, extra: (e.time && e.time.extra) || 0,
-        side: e.team && f.teams.home && e.team.id === f.teams.home.id ? "home" : "away",
-        type: e.type, detail: e.detail, player: e.player && e.player.name, assist: e.assist && e.assist.name,
-        pid: e.player && e.player.id, aid: e.assist && e.assist.id
-      }))
-    }));
+    const live = (d.response || []).map(fx);
     return json(200, { live, remaining }, TTL);
   } catch (e) {
     return json(502, { error: "upstream", detail: String(e.message || e).slice(0, 200) });

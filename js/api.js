@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
-const APP_VERSION = "v11";
+const APP_VERSION = "v12";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -151,6 +151,31 @@ async function loadMatchStats(m) {
   return true;
 }
 
+/* Match terminé (ou pas encore relié) : on retrouve son id chez API-Football, puis ses évènements */
+const dayCache = {};
+async function loadDetails(m) {
+  if (m.sport !== "football" || !m.utc || m.status === "ns" || m.detailTried) return false;
+  if (m.afId && m.events && m.events.length) return false;
+  m.detailTried = true;
+  try {
+    if (!m.afId) {
+      const day = m.utc.slice(0, 10);
+      let list = dayCache[day] && Date.now() - dayCache[day].t < 30 * 60e3 ? dayCache[day].v : null;
+      if (!list) { const d = await getJSON(`/api/live?type=day&date=${day}`, 12000); list = d.live || []; dayCache[day] = { t: Date.now(), v: list }; }
+      const L = list.find((x) => x.h && x.a && Math.abs(new Date(x.utc) - new Date(m.utc)) < 4 * 3600e3
+        && sameTeam(TEAMS[m.home].name, x.h.name) && sameTeam(TEAMS[m.away].name, x.a.name));
+      if (!L) { m.detailWhy = "match introuvable chez API-Football"; return false; }
+      m.afId = L.id; m.afHome = L.h.id;
+    }
+    const d = await getJSON(`/api/live?type=fixture&id=${m.afId}`, 12000);
+    const L = (d.live || [])[0];
+    if (!L) { m.detailWhy = "aucun détail renvoyé"; return false; }
+    m.events = (L.events || []).map(mapEvent);
+    m.liveOk = true;
+    return true;
+  } catch (e) { m.detailWhy = e.message; return false; }
+}
+
 async function loadLive() {
   const from = ymd(addDays(-2)), to = ymd(addDays(4));
   const [fb, nb] = await Promise.allSettled([
@@ -186,6 +211,11 @@ async function loadLive() {
     Object.keys(STANDINGS).forEach((k) => delete STANDINGS[k]);
     Object.keys(TEAMS).forEach((k) => { if (!/^(fd|nb|af)\d/.test(k)) delete TEAMS[k]; }); // équipes fictives
   }
+  real.forEach((m) => { // on garde les détails déjà chargés (matchs terminés) d'un rafraîchissement à l'autre
+    const o = MATCHES.find((x) => x.id === m.id);
+    if (o && !m.afId && o.afId) { m.afId = o.afId; m.afHome = o.afHome; m.events = o.events; m.liveOk = o.liveOk; m.stats = o.stats; }
+    if (o && o.detailTried && !m.liveOk) { m.detailTried = true; m.detailWhy = o.detailWhy; }
+  });
   MATCHES.length = 0;
   MATCHES.push(...real);
   LIVE.mode = "real";

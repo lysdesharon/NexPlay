@@ -300,7 +300,7 @@
     const ev = (m.events || []).map(normEv).sort((x, y) => (y.min + y.extra / 100) - (x.min + x.extra / 100));
     const sumHtml = m.sport === "nba"
       ? ((m.box || []).length ? `<div class="table" style="margin:0">${m.box.map((p) => `<div class="trow" style="grid-template-columns:1fr 40px 40px 40px"><span class="t"><span>${esc(p[0])} <small style="color:var(--mut)">${esc(p[1])}</small></span></span><span class="p">${p[2]} pts</span><span>${p[3]} reb</span><span>${p[4]} pd</span></div>`).join("")}</div>` : `<div class="empty">${m.real ? "Statistiques indisponibles avec l'offre gratuite." : "Statistiques disponibles pendant le match."}</div>`)
-      : (ev.length ? evColumns(ev, m) : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : "Détails indisponibles pour ce match.") : "Aucun évènement marquant."}</div>`);
+      : (ev.length ? evColumns(ev, m) : `<div class="empty">${m.status === "ns" ? "Le match n'a pas encore commencé." : m.real ? (m.liveOk ? "Aucun évènement pour l'instant." : m.detailTried ? "Détails indisponibles pour ce match." + (m.detailWhy ? `<br><small>${esc(m.detailWhy)}</small>` : "") : "Chargement des détails…") : "Aucun évènement marquant."}</div>`);
     const statsHtml = (m.stats || []).length ? m.stats.map((s) => {
       const tot = (s[1] + s[2]) || 1; const u = s[3] || "";
       return `<div class="stat"><div class="l"><span>${s[1]}${u}</span><span>${esc(s[0])}</span><span>${s[2]}${u}</span></div><div class="bar"><i style="flex:${s[1] / tot}"></i><i style="flex:${s[2] / tot}"></i></div></div>`;
@@ -319,6 +319,9 @@
         <button class="chip ${state.favs.has(m.away) ? "on" : ""}" data-fav="${m.away}" data-sheetfav="${m.id}">♥ Suivre ${esc(a.short)}</button>
       </div>`;
     $("#sheet").hidden = false; $("#sheet").dataset.open = m.id; document.body.style.overflow = "hidden";
+    if (m.real && m.sport === "football" && m.status !== "ns" && !m.liveOk && !m.detailTried) {
+      loadDetails(m).then(() => { if (!$("#sheet").hidden && String($("#sheet").dataset.open) === String(m.id)) openMatch(m.id, $(".tabs2 .on")?.dataset.mtab || "sum"); }).catch(() => {});
+    }
     if (m.afId && !m.stats) {
       loadMatchStats(m).then((ok) => {
         if (ok && !$("#sheet").hidden && String($("#sheet").dataset.open) === String(m.id)) openMatch(m.id, $(".tabs2 .on")?.dataset.mtab || "sum");
