@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
-const APP_VERSION = "v12";
+const APP_VERSION = "v13";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -167,10 +167,9 @@ async function loadDetails(m) {
       if (!L) { m.detailWhy = "match introuvable chez API-Football"; return false; }
       m.afId = L.id; m.afHome = L.h.id;
     }
-    const d = await getJSON(`/api/live?type=fixture&id=${m.afId}`, 12000);
-    const L = (d.live || [])[0];
-    if (!L) { m.detailWhy = "aucun détail renvoyé"; return false; }
-    m.events = (L.events || []).map(mapEvent);
+    const d = await getJSON(`/api/live?type=fixture&id=${m.afId}&home=${m.afHome}`, 12000);
+    if (!Array.isArray(d.events)) { m.detailWhy = "réponse inattendue"; return false; }
+    m.events = d.events.map(mapEvent);
     m.liveOk = true;
     return true;
   } catch (e) { m.detailWhy = e.message; return false; }

@@ -69,10 +69,17 @@ exports.handler = async (event) => {
       const live = (d.response || []).filter((f) => f.league && ids.has(f.league.id)).map(fx);
       return json(200, { live, remaining }, 600);
     }
-    if (q.type === "fixture") { // détail d'un match (évènements), immuable une fois terminé : cache 6 h
+    if (q.type === "fixture") { // évènements d'un match terminé (même famille d'appels que les stats), cache 6 h
       if (!/^\d{1,12}$/.test(q.id || "")) return json(400, { error: "bad_id" });
-      const d = await get(`/fixtures?id=${q.id}`, 21600);
-      return json(200, { live: (d.response || []).map(fx), remaining }, 600);
+      const home = Number(q.home) || 0;
+      const d = await get(`/fixtures/events?fixture=${q.id}`, 21600);
+      const events = (d.response || []).map((e) => ({
+        min: e.time && e.time.elapsed, extra: (e.time && e.time.extra) || 0,
+        side: e.team && e.team.id === home ? "home" : "away",
+        type: e.type, detail: e.detail, player: e.player && e.player.name, assist: e.assist && e.assist.name,
+        pid: e.player && e.player.id, aid: e.assist && e.assist.id
+      }));
+      return json(200, { events, remaining }, 600);
     }
     const d = await get(`/fixtures?live=${LEAGUES}`, TTL);
     const live = (d.response || []).map(fx);
