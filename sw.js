@@ -1,5 +1,5 @@
 /* NexPlay — service worker : l'app marche hors ligne */
-const VERSION = "nexplay-v11";
+const VERSION = "nexplay-v12";
 const SHELL = [
   "./", "./index.html", "./about.html", "./privacy.html", "./css/style.css", "./js/data.js", "./js/api.js", "./js/app.js",
   "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return; // vidéos, API externes : réseau direct
 
   // Données en direct : réseau d'abord, dernier résultat connu en secours (hors ligne)
-  if (url.pathname.startsWith("/.netlify/") || url.pathname.endsWith("announcements.json")) {
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/.netlify/") || url.pathname.endsWith("announcements.json")) {
     e.respondWith(fetch(req).then((r) => { if (r.ok) caches.open(VERSION).then((c) => c.put(req, r.clone())); return r; })
       .catch(() => caches.match(req).then((hit) => hit || new Response("{}", { status: 503, headers: { "Content-Type": "application/json" } }))));
     return;

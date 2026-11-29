@@ -1,7 +1,7 @@
 /* NexPlay — flux d'actualités (RSS/Atom) : titres + liens vers la source, jamais le texte complet.
    Variable Netlify NEWS_FEEDS : "Nom|https://adresse-du-flux, Nom2|https://autre-flux"
    Choisis uniquement des flux dont les conditions autorisent cet usage. Sans variable : désactivé. */
-const FEEDS = (process.env.NEWS_FEEDS || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
+const getFeeds = () => (process.env.NEWS_FEEDS || "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => {
   const i = s.indexOf("|");
   return i > 0 ? { name: s.slice(0, i).trim(), url: s.slice(i + 1).trim() } : { name: "", url: s };
 }).filter((f) => /^https:\/\//.test(f.url)).slice(0, 6);
@@ -44,6 +44,7 @@ async function pull(feed) {
 }
 
 exports.handler = async () => {
+  const FEEDS = getFeeds();
   if (!FEEDS.length) return json(503, { error: "no_feeds" });
   if (Date.now() - cache.t < TTL * 1000 && cache.items.length) return json(200, { items: cache.items }, TTL);
   const res = await Promise.allSettled(FEEDS.map(pull));

@@ -17,6 +17,7 @@ classements, résumés vidéo, équipes favorites. Thème sombre, installable, f
 - `js/app.js` — écrans (Accueil, Scores, Vidéos, Classements, Favoris), fiche match, recherche
 - `sw.js` + `manifest.webmanifest` — PWA et hors ligne
 - `netlify.toml` — configuration Netlify
+- `functions/api/` + `cf/adapt.js` + `_headers` — mêmes fonctions pour Cloudflare Pages (adresse `/api/...`)
 
 ## Passer aux vraies données (2 clés gratuites)
 Les clés restent côté serveur (fonctions Netlify dans `netlify/functions/`). Sans clé, l'app reste en mode démo.
@@ -77,3 +78,10 @@ l'autorisation des clubs. À vérifier avant toute monétisation de NexPlay.
 ## Vidéos
 Dans `js/data.js`, renseigner `yt` avec l'identifiant d'une vidéo YouTube d'une chaîne officielle
 (ligue ou club, intégration autorisée). Sans identifiant, la carte affiche « Bientôt disponible ».
+
+
+## Hébergement sur Cloudflare Pages (gratuit)
+1. dash.cloudflare.com → Workers & Pages → Create → Pages → Connect to Git → dépôt `nexplay`, branche `main`.
+2. Build command : (vide) · Build output directory : `/` (la racine).
+3. Settings → Variables and secrets : ajouter `FOOTBALL_DATA_TOKEN`, `BALLDONTLIE_KEY`, `API_FOOTBALL_KEY` (et `NEWS_FEEDS` si utilisé), puis Deployments → Retry deployment.
+Le même code fonctionne aussi sur Netlify (redirection `/api/*` dans `netlify.toml`).

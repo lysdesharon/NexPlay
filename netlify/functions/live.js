@@ -4,8 +4,10 @@
 const BASE = "https://v3.football.api-sports.io";
 // Ligue 1, Premier League, LaLiga, Serie A, Bundesliga, C1, C3, C4, Pays-Bas, Portugal, D2 anglaise, Brésil,
 // Coupe du monde, Euro, Ligue des nations, CAN, amicaux, C1 africaine, éliminatoires Afrique et Europe
-const LEAGUES = process.env.FOOTBALL_LEAGUES || "61-39-140-135-78-2-3-848-88-94-40-71-1-4-5-6-10-12-29-32";
-const TTL = Math.max(10, Number(process.env.LIVE_TTL_SECONDS) || 120);
+const DEFAULT_LEAGUES = "61-39-140-135-78-2-3-848-88-94-40-71-1-4-5-6-10-12-29-32";
+// lues à chaque appel (et non au chargement) pour fonctionner aussi sur Cloudflare
+const leagues = () => process.env.FOOTBALL_LEAGUES || DEFAULT_LEAGUES;
+const ttl = () => Math.max(10, Number(process.env.LIVE_TTL_SECONDS) || 120);
 const cache = new Map();
 let remaining = null;
 
@@ -37,6 +39,7 @@ async function get(path, ttl) {
 const tm = (t) => ({ id: t.id, name: t.name, logo: t.logo || "" });
 
 exports.handler = async (event) => {
+  const LEAGUES = leagues(), TTL = ttl();
   if (!process.env.API_FOOTBALL_KEY) return json(503, { error: "no_key" });
   const q = event.queryStringParameters || {};
   try {

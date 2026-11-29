@@ -2,7 +2,7 @@
    Si les fonctions ou les clés sont absentes, l'app reste en mode démo (data.js). */
 
 const LIVE = { mode: "demo", football: false, nba: false, live: false, liveTried: false, why: { football: "", nba: "", live: "" } };
-const APP_VERSION = "v10";
+const APP_VERSION = "v11";
 
 const COMPS = {
   PL: "Premier League", FL1: "Ligue 1", PD: "LaLiga", SA: "Serie A", BL1: "Bundesliga", CL: "Ligue des champions",
@@ -137,7 +137,7 @@ async function loadMatchStats(m) {
   if (!m.afId) return false;
   const c = statsCache[m.afId];
   if (c && Date.now() - c.t < 60000) { m.stats = c.stats; return false; }
-  const d = await getJSON(`/.netlify/functions/live?type=stats&id=${m.afId}`);
+  const d = await getJSON(`/api/live?type=stats&id=${m.afId}`);
   const H = (d.teams || []).find((t) => t.team === m.afHome), A = (d.teams || []).find((t) => t.team !== m.afHome);
   if (!H || !A) return false;
   const num = (v) => (v == null ? 0 : parseInt(String(v), 10) || 0);
@@ -154,8 +154,8 @@ async function loadMatchStats(m) {
 async function loadLive() {
   const from = ymd(addDays(-2)), to = ymd(addDays(4));
   const [fb, nb] = await Promise.allSettled([
-    getJSON(`/.netlify/functions/football?type=matches&from=${from}&to=${to}`),
-    getJSON(`/.netlify/functions/nba?from=${from}&to=${to}`)
+    getJSON(`/api/football?type=matches&from=${from}&to=${to}`),
+    getJSON(`/api/nba?from=${from}&to=${to}`)
   ]);
   const real = [];
   LIVE.football = fb.status === "fulfilled" && Array.isArray(fb.value.matches);
@@ -175,7 +175,7 @@ async function loadLive() {
   if (LIVE.football && needLive(real)) {
     LIVE.liveTried = true;
     try {
-      const L = await getJSON("/.netlify/functions/live");
+      const L = await getJSON("/api/live");
       if (Array.isArray(L.live)) { mergeLive(real, L.live); LIVE.live = true; }
     } catch (e) { LIVE.why.live = e.message; }
   }
@@ -195,7 +195,7 @@ async function loadLive() {
 async function loadStandings(label) {
   const code = Object.keys(COMPS).find((c) => COMPS[c] === label);
   if (!code) return false;
-  const d = await getJSON(`/.netlify/functions/football?type=standings&comp=${code}`);
+  const d = await getJSON(`/api/football?type=standings&comp=${code}`);
   STANDINGS[label] = (d.rows || []).map((r) => [regTeam("fd", r.team), r.j, r.v, r.n, r.d, r.pts]);
   return true;
 }
@@ -209,7 +209,7 @@ async function loadAnnouncements() {
 
 async function loadFeed() {
   try {
-    const d = await getJSON("/.netlify/functions/news", 8000);
+    const d = await getJSON("/api/news", 8000);
     return (Array.isArray(d.items) ? d.items : []).filter((i) => i && i.title && /^https?:\/\//i.test(i.url || ""));
   }
   catch { return []; }
